@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>三星蔥的一生</title>
+<meta name="claude:search" content="可愛鮮豔的三星蔥種植小遊戲。玩家依序挑戰整地、鋪稻草、分株、插蔥、顧水、除蟲、拔蔥、洗蔥八個關卡，有太鼓風節奏關與動作關，每關 100 分、滿分 800 分，最後獲得農夫卡並製作紀念桌布。Farming rhythm and minigame collection about Sanxing green onions from Yilan, Taiwan.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0aa66a">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage" aria-label="遊戲畫面"></canvas>
+<div id="tools"><button id="mute" class="round" aria-label="關閉聲音"></button><button id="pause" class="round" aria-label="暫停" hidden></button></div>
+
+<main id="screen-title" class="screen">
+  <claude-share class="share"></claude-share>
+  <h1><span>三星蔥</span><span>的一生</span></h1>
+  <p class="ribbon">八關挑戰，你是稱職的蔥農嗎？</p>
+  <form id="start" class="foot">
+    <label for="name">農夫大名</label>
+    <input id="name" maxlength="10" placeholder="輸入玩家姓名" autocomplete="off">
+    <button class="big" type="submit">下田去！</button>
+    <button class="plain" type="button" data-go="book">三星蔥農法圖鑑</button>
+  </form>
+</main>
+
+<main id="screen-map" class="screen scroll" hidden>
+  <h2>蔥田地圖</h2>
+  <p class="ribbon" id="map-total"></p>
+  <ol id="stages"></ol>
+  <div class="row"><button class="big" id="map-next">下一關</button><button class="plain" data-go="book">農法圖鑑</button><button class="plain" data-go="title">回首頁</button></div>
+</main>
+
+<main id="screen-intro" class="screen scroll" hidden>
+  <section class="paper">
+    <canvas id="intro-pic" width="280" height="280"></canvas>
+    <p class="tag" id="intro-no"></p><h2 id="intro-name"></h2><p class="goal" id="intro-goal"></p>
+    <ul id="intro-how"></ul>
+    <button class="big" id="intro-go">開始挑戰</button><button class="plain" data-go="map">回地圖</button>
+  </section>
+</main>
+
+<main id="screen-result" class="screen scroll" hidden>
+  <section class="paper">
+    <p class="tag" id="res-name"></p>
+    <canvas id="res-stars" width="480" height="150"></canvas>
+    <p class="score"><b id="res-score">0</b> 分</p><p class="goal" id="res-say"></p><p class="combo" id="res-combo"></p>
+    <aside><h3>蔥農小教室</h3><p id="res-fact"></p></aside>
+    <button class="big" id="res-next">下一關</button><button class="plain" id="res-again">再玩一次</button><button class="plain" data-go="map">回地圖</button>
+  </section>
+</main>
+
+<main id="screen-final" class="screen scroll" hidden>
+  <h2 id="fin-title"></h2><p class="ribbon" id="fin-line"></p>
+  <div class="final">
+    <canvas id="card" width="900" height="1260" aria-label="農夫卡"></canvas>
+    <section class="paper wide">
+      <h3>八關成績</h3><ol id="tally"></ol>
+      <h3>農夫卡等級</h3><ol id="ladder"></ol>
+      <h3>製作紀念桌布</h3>
+      <label for="name2">桌布上的姓名</label><input id="name2" maxlength="10" autocomplete="off">
+      <div class="row" id="kinds" role="group" aria-label="選擇圖片"><button data-kind="phone">手機桌布</button><button data-kind="desk">電腦桌布</button><button data-kind="card">農夫卡</button></div>
+      <img id="preview" alt="紀念圖片預覽">
+      <button class="big" id="save">下載圖片</button><p id="save-note" role="status">也可以長按圖片（電腦按右鍵）直接儲存。</p>
+    </section>
+  </div>
+  <div class="row"><button class="plain" data-go="map">回地圖刷高分</button><button class="plain" id="reset">全部重新挑戰</button></div>
+</main>
+
+<main id="screen-book" class="screen scroll" hidden>
+  <h2>三星蔥農法圖鑑</h2><p class="ribbon">一根蔥，從土裡到市場約 70 到 90 天</p>
+  <section class="paper wide">
+    <p>三星鄉在蘭陽平原西側，比市區高、氣溫低 2 到 3 度，日夜溫差大。蘭陽溪沖積地排水好，水源充足，養出蔥白長、蔥葉嫩、辛中帶甜的三星蔥。</p>
+    <ol id="facts"></ol>
+    <h3>資料來源</h3>
+    <ul class="src">
+      <li><a href="https://fae.moa.gov.tw/redirect_files.php?id=119978" target="_blank" rel="noopener">農業部田邊好幫手：青蔥栽培資料</a></li>
+      <li><a href="https://kmweb.moa.gov.tw/subject/subject.php?id=31235" target="_blank" rel="noopener">農業知識入口網：青蔥合理化施肥技術</a></li>
+      <li><a href="https://www.moa.gov.tw/ws.php?id=2500772" target="_blank" rel="noopener">農業部：宜蘭青蔥產業與輪作</a></li>
+      <li><a href="https://www.foodnext.net/science/technology/paper/5470801387" target="_blank" rel="noopener">食力：蔥田夜蛾防治</a></li>
+      <li><a href="https://www.foodnext.net/life/placemaking/paper/5852532942" target="_blank" rel="noopener">食力：三星蔥產地與洗蔥寮</a></li>
+      <li><a href="https://smiletaiwan.cw.com.tw/article/421" target="_blank" rel="noopener">微笑台灣：不當配角的三星蔥</a></li>
+      <li><a href="http://yaya75315.blogspot.com/2016/07/blog-post_27.html" target="_blank" rel="noopener">部落格整理：你夠了解三星蔥嗎（種植深度、株距）</a></li>
+    </ul>
+    <p class="note">關卡順序與時間為遊戲節奏做過簡化。實際作法會因季節、品種與農友習慣而不同。</p>
+  </section>
+  <div class="row"><button class="big" id="book-back">返回</button></div>
+</main>
+
+<main id="screen-pause" class="screen dim" hidden>
+  <section class="paper"><h2>休息一下</h2><p class="goal">喝口水，蔥不會跑掉。</p><button class="big" id="resume">繼續</button><button class="plain" id="retry">重玩這關</button><button class="plain" id="quit">回地圖</button></section>
+</main>
+<script src="js/audio.js"></script><script src="js/art.js"></script><script src="js/levels.js"></script><script src="js/wallpaper.js"></script><script src="js/main.js"></script>
+</body>
+</html>
