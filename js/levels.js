@@ -6,7 +6,7 @@ const FX = {
   burst(x, y, col, n = 10, sp = 260) { if (G.calm) n = 3; for (let i = 0; i < n && G.bits.length < 160; i++) { const a = rnd(TAU), v = rnd(sp * .4, sp); G.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, r: rnd(4, 9), col: Array.isArray(col) ? col[i % col.length] : col, a: 0 }); } },
   judge(q, x, y, word) {
     if (q === 'bad') { G.combo = 0; G.mood = 'sad'; Sound.sfx('bad'); FX.pop(word || '哎呀', x, y, '#bcd3ff'); if (!G.calm) G.shake = .22; }
-    else { G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo); G.mood = 'happy'; FX.pop(word || (q === 'good' ? '讚！' : '不錯'), x, y, q === 'good' ? C.sun : '#fff'); FX.burst(x, y, q === 'good' ? [C.sun, C.leafL, '#fff'] : ['#fff', C.leafL], q === 'good' ? 12 : 6); if (G.combo % 10 === 0) FX.pop(G.combo + ' 連擊！', G.W / 2, 200, C.coral, 44); }
+    else { Sound.sfx(q); G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo); G.mood = 'happy'; FX.pop(word || (q === 'good' ? '讚！' : '不錯'), x, y, q === 'good' ? C.sun : '#fff'); FX.burst(x, y, q === 'good' ? [C.sun, C.leafL, '#fff'] : ['#fff', C.leafL], q === 'good' ? 12 : 6); if (G.combo % 10 === 0) FX.pop(G.combo + ' 連擊！', G.W / 2, 200, C.coral, 44); }
     G.moodT = .6;
   },
   update(dt) {

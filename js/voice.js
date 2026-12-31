@@ -25,8 +25,8 @@ const Voice = {
     this.stop(); const s = await navigator.mediaDevices.getUserMedia({ audio: this.MODES[mode] });
     // 收音用自己的 AudioContext，取得麥克風之後才建立，避免沿用被系統暫停的那一個
     this.stream = s; this.mode = mode; const c = this.ctx = new AC(); if (c.state !== 'running') c.resume().catch(() => {});
-    this.src = c.createMediaStreamSource(s); const hp = c.createBiquadFilter(), mute = c.createGain(); hp.type = 'highpass'; hp.frequency.value = 130; mute.gain.value = 0;
-    this.an = c.createAnalyser(); this.an.fftSize = 1024; this.src.connect(hp); hp.connect(this.an); this.an.connect(mute); mute.connect(c.destination);
+    this.src = c.createMediaStreamSource(s); const mute = c.createGain(); mute.gain.value = 0;
+    this.an = c.createAnalyser(); this.an.fftSize = 1024; Sound.speech(c, this.src).connect(this.an); this.an.connect(mute); mute.connect(c.destination);
     this.td = new Float32Array(1024); this.active = this.fresh = false; this.blank = 0; this.hist = []; this.recent = []; this.evAt = this.last; this.on = true; Sound.level(); if (Sound.ctx && Sound.ctx.state !== 'running') Sound.ctx.resume().catch(() => {}); return true;
   },
   stop() { if (this.stream) this.stream.getTracks().forEach(t => t.stop()); if (this.src) this.src.disconnect(); if (this.ctx) this.ctx.close().catch(() => {}); this.stream = this.src = this.an = this.ctx = null; this.on = false; this.active = false; this.db = -90; Sound.level(); },

@@ -1,6 +1,6 @@
 // 音效用 WebAudio 即時合成；背景音樂是 js/song.js 裡的「三聲長」
 const Sound = {
-  ctx: null, muted: false, master: null, fx: null, bgm: null, noise: null,
+  ctx: null, rang: -9, muted: false, master: null, fx: null, bgm: null, noise: null,
   vol: { music: .5, sfx: 1 }, // 玩家可調，預設音樂 50%、音效 100%
   init() {
     if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); return; }
@@ -8,7 +8,7 @@ const Sound = {
     if (!AC) return;
     try {
       this.ctx = new AC();
-      this.master = this.ctx.createGain(); this.fx = this.ctx.createGain(); this.bgm = this.ctx.createGain(); this.fx.connect(this.master); this.bgm.connect(this.master); this.tap = this.ctx.createAnalyser(); this.tap.fftSize = 1024; this.td = new Float32Array(1024); this.master.connect(this.tap);
+      this.master = this.ctx.createGain(); this.fx = this.ctx.createGain(); this.bgm = this.ctx.createGain(); this.fx.connect(this.master); this.bgm.connect(this.master); this.tap = this.ctx.createAnalyser(); this.tap.fftSize = 1024; this.td = new Float32Array(1024); this.speech(this.ctx, this.master).connect(this.tap);
       this.level();
       const comp = this.ctx.createDynamicsCompressor(); comp.threshold.value = -5; comp.knee.value = 4; comp.ratio.value = 14; comp.attack.value = .002; comp.release.value = .12; // 只防爆音，不改變兩者比例
       this.master.connect(comp); comp.connect(this.ctx.destination);
@@ -18,6 +18,8 @@ const Sound = {
       this.ctx.resume().catch(() => {}); Song.decode();
     } catch (e) { this.ctx = null; }
   },
+  // 只留人聲和吹氣的主要頻段（130 到 1800Hz）
+  speech(c, from) { return [['highpass', 130], ['lowpass', 1800], ['lowpass', 1800]].reduce((n, [type, f]) => { const q = c.createBiquadFilter(); q.type = type; q.frequency.value = f; n.connect(q); return q; }, from); },
   setMuted(m) { this.muted = m; this.level(); },
   // 開麥克風時兩者一起轉小，避免喇叭聲被當成玩家的聲音，比例仍是音效比較大聲
   get hush() { return typeof Voice !== 'undefined' && Voice.on; },
@@ -48,13 +50,20 @@ const Sound = {
   don(w, v = .8) { this.duck(); this.tone('sine', 170, 62, w, .28, v); this.hiss(w, .04, v * .35, 500); },
   ka(w, v = .5) { this.duck(); this.tone('square', 900, 620, w, .05, v * .7); this.hiss(w, .05, v * 1.7, 2600); },
   pluck(f, w, v = .14) { this.tone('triangle', f, f, w, .32, v); this.tone('sawtooth', f * 2, f * 2, w, .09, v * .25); },
+  // 擊中目標的三角鐵聲：金屬泛音都在 2.6kHz 以上，清脆好認，也避開麥克風聽人聲的範圍
+  ting(good) {
+    const c = this.ctx, t = c.currentTime; if (t - this.rang < .06) return; this.rang = t; this.duck(.22);
+    const f = good ? 3136 : 2637, v = (good ? .5 : .36) * (this.hush ? 2 : 1); // 開麥克風時其他音效會調小，三角鐵補回來
+    [[1, 1, .75], [1.003, .5, .9], [1.52, .55, .5], [2.27, .4, .32], [3.05, .25, .18]].forEach(([k, a, d]) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .002); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(this.fx); o.start(t); o.stop(t + d + .02); });
+    this.hiss(t, .025, v * .8, 8000, 'highpass');
+  },
   sfx(n) {
-    if (!this.ok) return;
+    if (!this.ok) return; if (n === 'good' || n === 'ok') return this.ting(n === 'good');
     if (Voice.on) Voice.mask = Math.max(Voice.mask, performance.now() / 1000 + .25); // 自己的音效剛響時先不聽
     this.duck();
     const t = this.ctx.currentTime, p = (a, gap = .07, v = .42) => a.forEach((f, i) => this.pluck(f, t + i * gap, v));
     ({
-      good: () => p([784, 1047], .05), ok: () => p([659], 0), bad: () => this.tone('sawtooth', 200, 90, t, .22, .5),
+      bad: () => this.tone('sawtooth', 200, 90, t, .22, .5),
       click: () => this.ka(t, .4), tick: () => this.ka(t, .6), go: () => { this.don(t, .9); p([523, 784, 1047]); },
       swish: () => this.hiss(t, .09, .7, 3800), pop: () => this.tone('sine', 300, 900, t, .13, .5),
       snip: () => { this.ka(t, .5); this.ka(t + .07, .5); }, wind: () => this.hiss(t, .5, .3, 900),
