@@ -22,7 +22,7 @@
     <label for="name">農夫大名</label>
     <input id="name" maxlength="10" placeholder="輸入玩家姓名" autocomplete="off">
     <button class="big" type="submit">開麥克風，喊著玩</button>
-    <div class="row"><button class="plain" type="button" id="tap-only">只用按的</button><button class="plain" type="button" data-go="board">排行榜</button><button class="plain" type="button" data-go="book">農法圖鑑</button></div>
+    <div class="row"><button class="plain" type="button" id="tap-only">只用按的</button><button class="plain" type="button" data-go="help">說明書</button><button class="plain" type="button" data-go="board">排行榜</button><button class="plain" type="button" data-go="book">農法圖鑑</button></div>
     <p class="err" id="mic-err" role="alert" hidden></p>
   </form>
 </main>
@@ -41,6 +41,7 @@
   <h2>蔥田地圖</h2>
   <p class="ribbon" id="map-total"></p>
   <ol id="stages"></ol>
+  <div class="paper vols"><div class="vol"><label>音樂<input type="range" min="0" max="100" step="5" data-vol="music"><output></output></label><label>音效<input type="range" min="0" max="100" step="5" data-vol="sfx"><output></output></label></div></div>
   <div class="row"><button class="big" id="map-next">下一關</button><button class="plain" id="map-voice"></button><button class="plain" data-go="book">農法圖鑑</button><button class="plain" data-go="title">回首頁</button></div>
 </main>
 
@@ -103,6 +104,37 @@
   <div class="row"><button class="big" id="book-back">返回</button></div>
 </main>
 
+<main id="screen-help" class="screen scroll" hidden>
+  <h2>遊戲說明書</h2><p class="ribbon">十關種出一把三星蔥，滿分 1000 分</p>
+  <section class="paper wide help">
+    <h3>開始遊戲</h3>
+    <ol class="steps">
+      <li>在首頁輸入姓名。</li>
+      <li>按「開麥克風，喊著玩」，允許使用麥克風，照畫面喊一聲就能下田。</li>
+      <li>不方便出聲，就按「只用按的」，十關都能用手指或鍵盤玩。</li>
+      <li>一關一關往下挑戰。過關的關卡可以重玩，系統會留下最高分。</li>
+    </ol>
+    <h3>十關玩法</h3>
+    <ol id="manual"></ol>
+    <h3>分數和農夫卡</h3>
+    <p>每關 100 分，十關加起來滿分 1000 分。玩完十關就能領農夫卡，600 分以上就是稱職的農夫。</p>
+    <ul id="manual-tiers"></ul>
+    <p>領卡時可以寫上姓名，下載手機桌布、電腦桌布或農夫卡。</p>
+    <h3>登上排行榜</h3>
+    <p>玩完十關後，在農夫卡那一頁按「送出我的成績」。姓名和總分會公開給其他玩家看，可以用綽號。</p>
+    <h3>遇到問題</h3>
+    <ul class="steps">
+      <li><b>麥克風沒反應：</b>請用手機的 Chrome 或 Safari 開啟，並允許麥克風。靠近手機下方出聲，有聲音就算，不必咬字清楚。</li>
+      <li><b>常常被誤判成有出聲：</b>到蔥田地圖把音樂調小，或戴上耳機。</li>
+      <li><b>搖手機沒反應：</b>第 10 關請允許動作感應。讀不到時，遊戲會改成連續按畫面。</li>
+      <li><b>聲音太大或太小：</b>在蔥田地圖或暫停畫面，可以分開調整音樂和音效。</li>
+    </ul>
+    <p class="note">麥克風只在你的裝置上判斷有沒有出聲，不會錄音，也不會上傳。吹氣關如果頭暈，請先休息。</p>
+    <footer class="credit"><p>遊戲製作人　<b>Neil</b></p><p>聯絡信箱　<a href="mailto:neilchentw@hotmail.com">neilchentw@hotmail.com</a></p></footer>
+  </section>
+  <div class="row"><button class="big" id="help-back">返回</button></div>
+</main>
+
 <main id="screen-board" class="screen scroll" hidden>
   <h2>蔥王排行榜</h2><p class="ribbon" id="board-note" role="status"></p>
   <section class="paper wide"><ol id="ranks"></ol></section>
@@ -110,8 +142,8 @@
 </main>
 
 <main id="screen-pause" class="screen dim" hidden>
-  <section class="paper"><h2>休息一下</h2><p class="goal">喝口水，蔥不會跑掉。</p><button class="big" id="resume">繼續</button><button class="plain" id="retry">重玩這關</button><button class="plain" id="quit">回地圖</button></section>
+  <section class="paper"><h2>休息一下</h2><p class="goal">喝口水，蔥不會跑掉。</p><div class="vol"><label>音樂<input type="range" min="0" max="100" step="5" data-vol="music"><output></output></label><label>音效<input type="range" min="0" max="100" step="5" data-vol="sfx"><output></output></label></div><button class="big" id="resume">繼續</button><button class="plain" id="retry">重玩這關</button><button class="plain" id="quit">回地圖</button></section>
 </main>
-<script src="js/audio.js"></script><script src="js/voice.js"></script><script src="js/shake.js"></script><script src="js/art.js"></script><script src="js/levels.js"></script><script src="js/wallpaper.js"></script><script src="js/board.js"></script><script src="js/main.js"></script>
+<script src="js/audio.js"></script><script src="js/voice.js"></script><script src="js/shake.js"></script><script src="js/art.js"></script><script src="js/levels.js"></script><script src="js/wallpaper.js"></script><script src="js/board.js"></script><script src="js/main.js"></script><script src="js/song.js" async></script>
 </body>
 </html>

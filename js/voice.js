@@ -1,13 +1,15 @@
 // 麥克風出聲偵測：只看「有沒有出聲」和「什麼時候」，不分辨字音。
 // 全部在玩家的裝置上計算，不錄音、不上傳
 const Voice = {
-  on: false, stream: null, an: null, src: null, db: -90, floor: -58, speak: null, active: false, onset: 0, peak: -90, fresh: false, held: 0, hist: [], recent: [], tick: 0, evAt: 0, lastLoud: -9, leak: -90, mask: 0, freeze: false, airAt: -9, heardAt: -9, last: 0,
+  on: false, stream: null, an: null, src: null, db: -90, floor: -58, speak: null, active: false, onset: 0, peak: -90, fresh: false, held: 0, hist: [], recent: [], tick: 0, evAt: 0, lastLoud: -9, K: null, ref: -120, outs: [], mask: 0, freeze: false, airAt: -9, heardAt: -9, last: 0,
   LAT: .05, // 手機收音的大約延遲，判定時會扣回來
   // 門檻只看「比現場安靜時大聲多少」，不看絕對音量，所以各種手機的收音大小都適用。
-  // leak 是喇叭漏進麥克風的音量，門檻要比它高；太久沒聽到人聲就自動放寬
+  // 遊戲知道自己正在放多大聲（ref），K 是它漏進麥克風後差多少 dB，兩者相加就是喇叭漏音，
+  // 門檻要比漏音高；太久沒聽到人聲就自動放寬
+  get leak() { return this.K === null ? -90 : this.K + this.ref; },
   get thr() {
     const v = this.speak ?? this.floor + 24, ease = clamp((this.last - this.evAt - 4) * 1.5, 0, 6), t = this.floor + Math.max(8, clamp((v - this.floor) * .38, 8, 15) - ease);
-    return Math.max(t, this.leak + 4 - clamp(this.last - this.evAt - 8, 0, 6)); // 8 秒都沒聽到人聲才慢慢放寬，避免卡住
+    return Math.max(t, this.leak + 5 - clamp(this.last - this.evAt - 8, 0, 6)); // 8 秒都沒聽到人聲才慢慢放寬，避免卡住
   },
   get loud() { return clamp((this.db - this.thr) / 16); },
   get live() { return !!(this.stream && this.stream.getAudioTracks().some(t => t.readyState === 'live')); },
@@ -36,7 +38,8 @@ const Voice = {
     this.db = 10 * Math.log10(s / 512 + 1e-9); this.blank = s < 1e-9 ? this.blank + dt : 0; if (this.blank > .4 && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     // 底噪＝最近 2.5 秒裡偏安靜的音量；出聲中先不更新，一直響超過 5 秒才當成環境變吵
     if (!this.freeze && (!this.active || (this.held += dt) > 5)) { this.hist.push(this.db); if (this.hist.length > 150) this.hist.shift(); if (!(this.tick++ % 6) && this.hist.length > 20) { const h = [...this.hist].sort((a, b) => a - b); this.floor += (clamp(h[Math.floor(h.length * .4)], -86, -18) - this.floor) * .5; } }
-    if (!Number.isFinite(this.floor)) this.floor = -60; if (!Number.isFinite(this.speak ?? 0)) this.speak = null; if (!Number.isFinite(this.leak)) this.leak = -90;
+    if (!Number.isFinite(this.floor)) this.floor = -60; if (!Number.isFinite(this.speak ?? 0)) this.speak = null; if (!Number.isFinite(this.K ?? 0)) this.K = null;
+    this.outs.push([now, Sound.out(), this.db]); while (this.outs[0][0] < now - .35) this.outs.shift(); this.ref = Math.max(...this.outs.map(o => o[1])); this.top = Math.max(...this.outs.map(o => o[2]));
     const thr = this.thr, off = Math.max(this.floor + 5, thr - 5); if (this.db > off) this.lastLoud = now; if (this.db > this.floor + 7) this.airAt = now;
     // 比剛才 0.2 秒內的最低點明顯變大聲，就算一次新的出聲，連喊也分得開
     this.recent.push([now, this.db]); while (this.recent[0][0] < now - .2) this.recent.shift(); const low = Math.min(...this.recent.map(r => r[1]));
