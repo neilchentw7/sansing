@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>三星蔥的一生</title>
-<meta name="claude:search" content="可愛鮮豔的三星蔥種植小遊戲。玩家依序挑戰整地、鋪稻草、分株、插蔥、顧水、除蟲、拔蔥、洗蔥八個關卡，有太鼓風節奏關與動作關，可以開麥克風用喊的操作，也能只用按的，每關 100 分、滿分 800 分，最後獲得農夫卡並製作紀念桌布。Farming rhythm and minigame collection about Sanxing green onions from Yilan, Taiwan.">
+<meta name="claude:search" content="可愛鮮豔的三星蔥種植小遊戲。玩家依序挑戰整地、鋪稻草、分株、插蔥、顧水、除蟲、拔蔥、洗蔥、吹乾九個關卡，有太鼓風節奏關與動作關，可以開麥克風用喊聲和吹氣操作，也能只用按的，每關 100 分、滿分 900 分，最後獲得農夫卡並製作紀念桌布。Farming rhythm and minigame collection about Sanxing green onions from Yilan, Taiwan.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0aa66a">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,7 +17,7 @@
 <main id="screen-title" class="screen">
   <claude-share class="share"></claude-share>
   <h1><span>三星蔥</span><span>的一生</span></h1>
-  <p class="ribbon">八關挑戰，你是稱職的蔥農嗎？</p>
+  <p class="ribbon">九關挑戰，你是稱職的蔥農嗎？</p>
   <form id="start" class="foot">
     <label for="name">農夫大名</label>
     <input id="name" maxlength="10" placeholder="輸入玩家姓名" autocomplete="off">
@@ -29,11 +29,10 @@
 
 <main id="screen-voice" class="screen scroll" hidden>
   <section class="paper">
-    <p class="tag">發音練習</p><h2 id="v-word"></h2><p class="goal" id="v-tip" role="status"></p>
-    <div id="v-dots" aria-hidden="true"></div>
+    <p class="tag">試試麥克風</p><h2 id="v-word"></h2><p class="goal" id="v-tip" role="status"></p>
     <div id="v-meter" aria-hidden="true"><i></i><b></b></div>
-    <button class="big" id="v-go" hidden>下田去！</button><button class="plain" id="v-redo">重新練習</button><button class="plain" id="v-skip">不用麥克風，只用按的</button>
-    <p class="note">聲音只在你的裝置上即時判斷，不會錄音，也不會上傳。戴耳機最準。</p>
+    <button class="big" id="v-go" hidden>下田去！</button><button class="plain" id="v-redo">重新聽一次</button><button class="plain" id="v-skip">不用麥克風，只用按的</button>
+    <p class="note">只看有沒有出聲，不用咬字清楚。聲音只在你的裝置上即時判斷，不會錄音，也不會上傳。</p>
   </section>
 </main>
 
@@ -68,7 +67,7 @@
   <div class="final">
     <canvas id="card" width="900" height="1260" aria-label="農夫卡"></canvas>
     <section class="paper wide">
-      <h3>八關成績</h3><ol id="tally"></ol>
+      <h3>九關成績</h3><ol id="tally"></ol>
       <h3>農夫卡等級</h3><ol id="ladder"></ol>
       <h3>製作紀念桌布</h3>
       <label for="name2">桌布上的姓名</label><input id="name2" maxlength="10" autocomplete="off">
@@ -92,6 +91,7 @@
       <li><a href="https://www.moa.gov.tw/ws.php?id=2500772" target="_blank" rel="noopener">農業部：宜蘭青蔥產業與輪作</a></li>
       <li><a href="https://www.foodnext.net/science/technology/paper/5470801387" target="_blank" rel="noopener">食力：蔥田夜蛾防治</a></li>
       <li><a href="https://www.foodnext.net/life/placemaking/paper/5852532942" target="_blank" rel="noopener">食力：三星蔥產地與洗蔥寮</a></li>
+      <li><a href="https://www.agriharvest.tw/archives/11621/" target="_blank" rel="noopener">農傳媒：三星蔥風乾機與晾蔥架</a></li>
       <li><a href="https://smiletaiwan.cw.com.tw/article/421" target="_blank" rel="noopener">微笑台灣：不當配角的三星蔥</a></li>
       <li><a href="http://yaya75315.blogspot.com/2016/07/blog-post_27.html" target="_blank" rel="noopener">部落格整理：你夠了解三星蔥嗎（種植深度、株距）</a></li>
     </ul>

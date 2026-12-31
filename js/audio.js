@@ -19,7 +19,7 @@ const Sound = {
   },
   setMuted(m) { this.muted = m; this.level(); },
   // 開麥克風時把音樂轉小，避免喇叭聲被當成玩家的聲音
-  level() { if (this.master) this.master.gain.value = this.muted ? 0 : typeof Voice !== 'undefined' && Voice.on ? .24 : .7; },
+  level() { if (this.master) this.master.gain.value = this.muted ? 0 : typeof Voice !== 'undefined' && Voice.on ? .16 : .7; },
   get ok() { return this.ctx && this.ctx.state === 'running'; },
   tone(type, f0, f1, when, dur, vol) {
     if (!this.ok) return;
@@ -73,8 +73,9 @@ function Music(bpm, tune = 0, root = 392, drumVol = .28) {
         const w = Sound.ctx.currentTime + Math.max(0, at - t - lat), m = (i >> 5) % 2 ? mel2 : mel, ch = m[i % 32];
         if (ch !== '.') { const f = root * 2 ** (PENTA[+ch] / 12); Sound.pluck(f, w, .13); if ((i >> 5) % 2) Sound.tone('sine', f * 2, f * 2, w, .25, .05); }
         if (i % 4 === 0) Sound.tone('triangle', root / 4 * 2 ** ([0, 0, 7, 5][(i >> 3) % 4] / 12), root / 4 * 2 ** ([0, 0, 7, 5][(i >> 3) % 4] / 12), w, .3, .26);
-        if (i % 4 === 0) Sound.don(w, drumVol); if (i % 4 === 2) Sound.ka(w, drumVol * .45);
-        if (i % 16 === 15) Sound.don(w, drumVol * .7);
+        const dv = typeof Voice !== 'undefined' && Voice.on ? drumVol * .35 : drumVol; // 鼓聲最容易被誤認成出聲
+        if (i % 4 === 0) Sound.don(w, dv); if (i % 4 === 2) Sound.ka(w, dv * .45);
+        if (i % 16 === 15) Sound.don(w, dv * .7);
       }
     },
   };

@@ -15,7 +15,7 @@ function drawCard(c, W, H, d) {
   hero(c, W / 2 - 10, 518, i === 4 ? 1.62 : 1.85, T, i); for (const k of [-1, 1]) { onion(c, W / 2 + k * 208, 522, 210, { lw: 5, w: 20 }); if (i > 1) onion(c, W / 2 + k * 172, 530, 160, { lw: 5, w: 16 }); }
   txt(c, T.rank, W / 2, 65, 46, '#fff', INK, 11);
   rr(c, 42, 566, W - 84, H - 608, 28); fs(c, '#fffef2', 7); txt(c, T.name, W / 2, 616, fit(c, T.name, 470, 56), T.c1, INK, 11);
-  txt(c, d.name, W / 2, 684, fit(c, d.name, 450, 38), INK); txt(c, d.total, W / 2 + 6, 752, 74, C.coral, INK, 12, 'right'); txt(c, '/ 800 分', W / 2 + 22, 762, 30, INK, INK, 0, 'left');
+  txt(c, d.name, W / 2, 684, fit(c, d.name, 450, 38), INK); txt(c, d.total, W / 2 + 6, 752, 74, C.coral, INK, 12, 'right'); txt(c, `/ ${FULL} 分`, W / 2 + 22, 762, 30, INK, INK, 0, 'left');
   c.restore();
 }
 
@@ -30,12 +30,12 @@ function drawPaper(c, kind, d) {
     // 上方留給手機時鐘，標題放在時鐘下方
     txt(c, '三星蔥的一生', W / 2, 620, 118, '#fff', INK, 26); 
     rr(c, 70, 1545, W - 140, 440, 60); fs(c, '#fffef2', 12); rr(c, W / 2 - 300, 1490, 600, 108, 54); fs(c, T.c1, 12); txt(c, T.name, W / 2, 1545, 68, '#fff', INK, 15);
-    txt(c, d.name, W / 2, 1666, fit(c, d.name, 800, 74), INK); txt(c, d.total, W / 2 + 40, 1782, 150, C.coral, INK, 22, 'right'); txt(c, '/ 800 分', W / 2 + 70, 1804, 56, INK, INK, 0, 'left');
-    d.scores.forEach((s, n) => { const x = 160 + n * 109; txt(c, LEVELS[n].verb.slice(0, 2), x, 1890, 32, INK); txt(c, s, x, 1935, 40, C.leafD); });
+    txt(c, d.name, W / 2, 1666, fit(c, d.name, 800, 74), INK); txt(c, d.total, W / 2 + 40, 1782, 150, C.coral, INK, 22, 'right'); txt(c, `/ ${FULL} 分`, W / 2 + 70, 1804, 56, INK, INK, 0, 'left');
+    d.scores.forEach((s, n) => { const x = 142 + n * 99.5; txt(c, LEVELS[n].verb.slice(0, 2), x, 1890, 32, INK); txt(c, s, x, 1935, 38, C.leafD); });
     txt(c, `${T.rank}　${d.date}`, W / 2, 2055, 42, '#fff', INK, 12);
   } else {
     const x = 1010, w = 830; txt(c, '三星蔥的一生', x + w / 2, 160, 126, '#fff', INK, 28); rr(c, x, 300, w, 640, 60); fs(c, '#fffef2', 12); rr(c, x + w / 2 - 310, 244, 620, 112, 56); fs(c, T.c1, 12); txt(c, T.name, x + w / 2, 302, 70, '#fff', INK, 15);
-    txt(c, d.name, x + w / 2, 430, fit(c, d.name, 720, 78), INK); txt(c, d.total, x + w / 2 + 50, 566, 170, C.coral, INK, 24, 'right'); txt(c, '/ 800 分', x + w / 2 + 84, 594, 60, INK, INK, 0, 'left');
-    d.scores.forEach((s, n) => { const a = x + 115 + (n % 4) * 200, b = 710 + (n >> 2) * 110; txt(c, LEVELS[n].verb, a, b, 34, INK); txt(c, s, a, b + 46, 46, C.leafD); }); txt(c, `${T.rank}　${d.date}`, x + w / 2, 992, 40, '#fff', INK, 12);
+    txt(c, d.name, x + w / 2, 430, fit(c, d.name, 720, 78), INK); txt(c, d.total, x + w / 2 + 50, 566, 170, C.coral, INK, 24, 'right'); txt(c, `/ ${FULL} 分`, x + w / 2 + 84, 594, 60, INK, INK, 0, 'left');
+    d.scores.forEach((s, n) => { const a = n < 5 ? x + 99 + n * 158 : x + 178 + (n - 5) * 158, b = 710 + (n < 5 ? 0 : 110); txt(c, LEVELS[n].verb, a, b, 33, INK); txt(c, s, a, b + 46, 46, C.leafD); }); txt(c, `${T.rank}　${d.date}`, x + w / 2, 992, 40, '#fff', INK, 12);
   }
 }

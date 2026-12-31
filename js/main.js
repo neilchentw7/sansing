@@ -1,10 +1,10 @@
 // 主程式：畫面切換、輸入、主迴圈、存檔
 {
 const $ = id => document.getElementById(id), stage = $('stage'), ctx = stage.getContext('2d'), KEY = 'sansing-v1';
-const save = { name: '', best: Array(8).fill(null), muted: false, tpl: null, speak: null }; let want = false;
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { save.name = String(s.name || '').slice(0, 10); save.muted = !!s.muted; const okT = s.tpl && 'ABC'.split('').every(k => Array.isArray(s.tpl[k]) && s.tpl[k].length && s.tpl[k].every(v => Array.isArray(v) && v.length === 24 && v.every(Number.isFinite))); if (okT && Number.isFinite(s.speak)) { save.tpl = Voice.tpl = s.tpl; save.speak = Voice.speak = s.speak; } if (Array.isArray(s.best)) save.best = save.best.map((_, i) => Number.isFinite(s.best[i]) ? clamp(Math.round(s.best[i]), 0, 100) : null); } } catch (e) {}
+const save = { name: '', best: Array(LEVELS.length).fill(null), muted: false }; let want = false;
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { save.name = String(s.name || '').slice(0, 10); save.muted = !!s.muted; if (Array.isArray(s.best)) save.best = save.best.map((_, i) => Number.isFinite(s.best[i]) ? clamp(Math.round(s.best[i]), 0, 100) : null); } } catch (e) {}
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
-const total = () => save.best.reduce((a, b) => a + (b || 0), 0), cleared = () => save.best.filter(b => b !== null).length, allDone = () => cleared() === 8;
+const total = () => save.best.reduce((a, b) => a + (b || 0), 0), cleared = () => save.best.filter(b => b !== null).length, allDone = () => cleared() === LEVELS.length;
 const today = () => { const d = new Date(); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
 G.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let screen = 'title', idx = 0, lvl = null, mode = 'menu', t = 0, count = 0, ending = 0, bookFrom = 'title', view = 1, pid = null;
@@ -18,6 +18,7 @@ function icon(cv, kind, col) {
   if (kind === 'dibber') { c.fillStyle = C.soilD; c.fillRect(0, 70, 100, 34); c.translate(50, 56); tool(c, 'dibber'); }
   if (kind === 'drop') drop(c, 50, 58, 23, 'idle', 1);
   if (kind === 'bug') caterpillar(c, 49, 58, 1.15, 1);
+  if (kind === 'fan') { line(c, [[50, 50], [50, 96]], INK, 11); line(c, [[50, 50], [50, 96]], '#fff', 5); ell(c, 50, 44, 29, 29, '#eafcff', 4.5); for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + .4; ell(c, 50 + Math.cos(a) * 14, 44 + Math.sin(a) * 14, 12, 6.5, '#8be04e', 2.5, INK, a + .4); } ell(c, 50, 44, 6, 6, C.sun, 3); }
   if (kind === 'onion') onion(c, 50, 92, 86, { lw: 4, w: 15, white: .45 });
   if (kind === 'wash') { c.fillStyle = '#48cdf0'; c.fillRect(0, 62, 100, 40); onion(c, 40, 78, 66, { lw: 3.5, w: 11 }); onion(c, 58, 80, 70, { lw: 3.5, w: 11 }); for (const [x, y, r] of [[24, 68, 9], [76, 70, 11], [66, 82, 6], [34, 86, 7]]) ell(c, x, y, r, r, 'rgba(255,255,255,.9)', 2.5); }
   c.restore(); ell(c, 50, 50, 46, 46, null, 5);
@@ -33,15 +34,15 @@ function show(s) {
 }
 const nextStage = () => { const n = save.best.findIndex(b => b === null); return n < 0 ? 0 : n; };
 function drawMap() {
-  const n = allDone() ? -1 : nextStage(); $('map-total').textContent = `${save.name || '小蔥農'}　目前 ${total()} / 800 分`;
-  $('stages').replaceChildren(...LEVELS.map((l, i) => { const b = el('button', { disabled: save.best[i] === null && i !== n, className: i === n ? 'now' : '' }, pic(l), l.name, el('small', { textContent: save.best[i] !== null ? `${l.verb}　${save.best[i]} 分` : i === n ? '挑戰這一關' : '尚未解鎖' })); b.style.setProperty('--c', l.color); b.onclick = () => { Sound.sfx('click'); intro(i); }; return el('li', {}, b); }));
-  $('map-voice').textContent = want ? '重新練發音' : '開麥克風玩';
+  const n = allDone() ? -1 : nextStage(); $('map-total').textContent = `${save.name || '小蔥農'}　目前 ${total()} / ${FULL} 分`;
+  $('stages').replaceChildren(...LEVELS.map((l, i) => { const b = el('button', { disabled: save.best[i] === null && i !== n, className: i === n ? 'now' : '' }, pic(l), l.name, el('small', { textContent: save.best[i] !== null ? `${save.best[i]} 分` : i === n ? '挑戰這關' : '未解鎖' })); b.style.setProperty('--c', l.color); b.onclick = () => { Sound.sfx('click'); intro(i); }; return el('li', {}, b); }));
+  $('map-voice').textContent = want ? '重新試麥克風' : '開麥克風玩';
   $('map-next').textContent = allDone() ? '領取農夫卡' : `前往第 ${n + 1} 關`;
 }
 function intro(i) {
   idx = i; const l = LEVELS[i]; show('intro'); icon($('intro-pic'), l.icon, l.color); $('intro-no').textContent = `第 ${i + 1} 關　${l.verb}`; $('intro-no').style.setProperty('--c', l.color); $('intro-name').textContent = l.name; $('intro-goal').textContent = l.goal; $('intro-how').replaceChildren(...(want ? l.say : l.how).map(s => el('li', { textContent: s })));
 }
-async function play() { if (!(await ensureMic())) return; Sound.init(); lvl = LEVELS[idx].make(); t = 0; count = 2; ending = 0; G.combo = G.maxCombo = 0; G.pops = []; G.bits = []; G.keys = {}; G.moodT = 0; pid = null; mode = 'count'; show('play'); Sound.sfx('tick'); }
+async function play() { if (!(await ensureMic())) return; Sound.init(); lvl = LEVELS[idx].make(); t = 0; count = 2; ending = 0; G.combo = G.maxCombo = 0; G.pops = []; G.bits = []; G.keys = {}; G.moodT = 0; G.act = null; pid = null; mode = 'count'; show('play'); Sound.sfx('tick'); }
 function pause() { if (mode !== 'play' && mode !== 'count') return; if (lvl && lvl.up) lvl.up(0, 0); pid = null; G.keys = {}; G.was = mode; mode = 'pause'; show('pause'); }
 function finish() {
   const l = LEVELS[idx], s = Math.round(clamp(lvl.pts(), 0, 100)), old = save.best[idx], first = old === null; save.best[idx] = Math.max(s, old || 0); store(); const mc = G.maxCombo; show('result');
@@ -89,32 +90,24 @@ async function openMic() {
   }
 }
 const ensureMic = async () => !want || (await openMic());
-const T3 = 3; let tr = null;
-function train() { show('voice'); tr = { step: -1, a: 0, q: [], got: { A: [], B: [], C: [] }, dbs: [], hot: -90 }; Voice.tpl = null; Voice.speak = null; Voice.floor = -50; $('v-go').hidden = true; label('安靜一下', '先聽聽你家有多吵，兩秒就好'); }
-function label(w, s) { $('v-word').textContent = w; $('v-tip').textContent = s; const k = 'ABC'[tr.step]; $('v-dots').replaceChildren(...(k ? [0, 1, 2].map(i => el('i', { className: tr.got[k][i] ? 'on' : '' })) : [])); }
-const ask = s => label(`「${SOUNDS['ABC'[tr.step]]}！」`, s || ['短短地喊三次，像打大鼓', '短短地喊三次，像敲鼓邊', '短短地喊三次，像在打招呼'][tr.step]);
-function teach(ev, dt, now) {
+let tr = null; const say = (w, p) => { $('v-word').textContent = w; $('v-tip').textContent = p; };
+// 先安靜聽一下現場（含遊戲音樂）有多吵，再請玩家喊一聲，就能開始
+function train() { show('voice'); tr = { ready: false, a: 0, q: [], hot: -90 }; Voice.speak = null; Voice.leak = -90; Voice.base = -75; tr.beeps = ['good', 'bad', 'pop', 'good']; Voice.floor = -45; $('v-go').hidden = true; say('噓～', '先安靜一下，遊戲會自己叮咚幾聲來校正'); }
+function teach(ev, dt) {
   const m = $('v-meter'); m.style.setProperty('--v', clamp((Voice.db + 70) / 60) * 100 + '%'); m.style.setProperty('--t', clamp((Voice.thr + 70) / 60) * 100 + '%'); if (!tr) return; tr.a += dt;
-  if (tr.step < 0) { if (tr.a > .5) tr.q.push(Voice.db); if (tr.a > 2.2) { tr.q.sort((a, b) => a - b); Voice.floor = clamp(tr.q[Math.floor(tr.q.length * .85)] || -55, -75, -22); tr.step = 0; tr.a = 0; ask(); } return; }
-  if (tr.step > 2) { if (ev && ev.k) { $('v-word').textContent = `「${SOUNDS[ev.k]}」`; $('v-tip').textContent = '聽到了！三種都試試看，會分對就可以下田'; } return; }
-  tr.hot = Math.max(Voice.db, tr.hot - dt * 60); if (!ev || !ev.first || tr.a < .35) return; // 只收每次開口的第一個音，尾音不算
-  const k = 'ABC'[tr.step]; tr.got[k].push(ev.v.map(x => Math.round(x * 10) / 10)); tr.dbs.push(tr.hot); tr.a = 0; Sound.sfx('ok'); ask('很好，再一次');
-  if (tr.got[k].length < T3) return; tr.step++;
-  if (tr.step < 3) { ask(); return; }
-  // 每個練習音拿去和其他練習音比，確認三種發音分得開
-  const bad = 'ABC'.split('').filter(k => tr.got[k].some((v, i) => { const o = {}; for (const q of 'ABC') o[q] = tr.got[q].filter((_, j) => q !== k || j !== i); return Voice.match(v, o) !== k; }));
-  if (bad.length && (tr.fail = (tr.fail || 0) + 1) < 3) { const s = bad.map(k => `「${SOUNDS[k]}」`).join(''); for (const k of 'ABC') tr.got[k] = []; tr.step = 0; tr.a = -.8; ask(`${s}聽起來太像別的音，咬字清楚一點再來一次`); return; }
-  Voice.tpl = save.tpl = tr.got; Voice.speak = save.speak = tr.dbs.sort((a, b) => a - b)[4]; store(); label('學會了！', bad.length ? '有些音很像，玩的時候咬字誇張一點喔' : '隨便喊一個「咚」「恰」「咿」試試看'); $('v-go').hidden = false;
+  if (!tr.ready) { if (tr.a > .4 && tr.a < 1.4) tr.q.push(Voice.db); if (tr.a > 1.4) { Voice.leak = Math.max(Voice.leak, Voice.db); if (tr.beeps.length && tr.a > 1.45 + (4 - tr.beeps.length) * .3) Sound.sfx(tr.beeps.shift()); } if (tr.a > 2.9) { if (Voice.leak < Voice.floor + 5) Voice.leak = -90; tr.q.sort((a, b) => a - b); Voice.floor = clamp(tr.q[Math.floor(tr.q.length * .92)] ?? -55, -75, -20); Voice.base = Voice.floor - 3; tr.ready = true; say('「拔！」', '現在喊一聲試試看，什麼字都可以'); } return; }
+  tr.hot = Math.max(Voice.db, tr.hot - dt * 50); if (!ev) { if (Voice.active) Voice.speak = Math.max(Voice.speak ?? -90, tr.hot); return; }
+  say('聽到了！', '就是這樣，有出聲就算。可以多喊幾聲試試'); if ($('v-go').hidden) { $('v-go').hidden = false; Sound.sfx('ok'); }
 }
 
 // ── 按鈕 ──
 $('facts').append(...LEVELS.map(l => el('li', {}, pic(l), el('div', {}, el('h3', { textContent: l.verb }), el('p', { textContent: l.fact })))));
 $('name').value = save.name; $('name').oninput = e => { save.name = e.target.value.trim().slice(0, 10); store(); };
 const begin = () => { Sound.init(); Sound.sfx('go'); cleared() ? show('map') : intro(0); };
-$('start').onsubmit = async e => { e.preventDefault(); document.activeElement.blur(); if (!(await openMic())) return; save.tpl ? begin() : train(); };
+$('start').onsubmit = async e => { e.preventDefault(); document.activeElement.blur(); if (!(await openMic())) return; train(); };
 $('tap-only').onclick = $('v-skip').onclick = () => { want = false; Voice.stop(); begin(); };
 $('v-redo').onclick = () => train(); $('v-go').onclick = begin;
-$('map-voice').onclick = async () => { if (await openMic()) train(); };
+$('map-voice').onclick = async () => { if (await openMic()) train('map'); };
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (!g) return; Sound.init(); Sound.sfx('click'); if (g.dataset.go === 'book') bookFrom = screen; if (g.dataset.go === 'title') $('name').value = save.name; show(g.dataset.go); });
 $('book-back').onclick = () => show(bookFrom); $('map-next').onclick = () => { Sound.init(); onward(); }; $('intro-go').onclick = play; $('res-next').onclick = onward; $('res-again').onclick = play; $('retry').onclick = play; $('quit').onclick = () => show('map'); $('pause').onclick = pause;
 $('resume').onclick = async () => { if (!(await ensureMic())) return; Sound.init(); mode = G.was; show('play'); };
@@ -138,7 +131,7 @@ addEventListener('resize', resize); resize();
 function hud(c) {
   const W = G.W, right = W - 122 / view - 6; rr(c, 10, 12, Math.max(150, right - 12), 52, 26); fs(c, 'rgba(20,58,44,.9)'); txt(c, LEVELS[idx].name, 30, 38, W < 480 ? 18 : 23, '#fff', INK, 0, 'left'); txt(c, `${Math.round(clamp(lvl.pts(), 0, 100))} 分`, right - 14, 38, 24, C.sun, INK, 0, 'right');
   const bw = W - (Voice.on ? 98 : 20); rr(c, 10, 72, bw, 15, 8); fs(c, 'rgba(255,255,255,.8)', 3.5); const p = clamp(lvl.prog()); if (p > .01) { rr(c, 12, 74, (bw - 4) * p, 11, 6); fs(c, p > .8 ? C.coral : C.leaf); } 
-  if (Voice.on) { const x = W - 43, y = 80, n = performance.now() / 1000; rr(c, x - 33, y - 14, 66, 28, 14); fs(c, Voice.db > Voice.thr ? C.coral : 'rgba(20,58,44,.85)', 3.5); if (n - Voice.heardAt < .6) txt(c, Voice.heard, x, y + 1, 20); else for (let i = 0; i < 5; i++) { const h = 4 + clamp((Voice.db - Voice.floor) / 30) * 18 * [.5, .8, 1, .8, .5][i]; rr(c, x - 21 + i * 9, y - h / 2, 6, h, 3); fs(c, '#fff'); } }
+  if (Voice.on) { const x = W - 43, y = 80, n = performance.now() / 1000; rr(c, x - 33, y - 14, 66, 28, 14); fs(c, Voice.db > Voice.thr ? C.coral : 'rgba(20,58,44,.85)', 3.5); if (n - Voice.heardAt < .3) txt(c, '有！', x, y + 1, 18); else for (let i = 0; i < 5; i++) { const h = 4 + clamp((Voice.db - Voice.floor) / 30) * 18 * [.5, .8, 1, .8, .5][i]; rr(c, x - 21 + i * 9, y - h / 2, 6, h, 3); fs(c, '#fff'); } }
   if (G.combo > 2) { txt(c, G.combo, W - 44, 232, 44, C.sun, INK, 9); txt(c, '連擊', W - 44, 264, 17, '#fff', INK, 5); }
 }
 function menuScene(c, tt) {
@@ -149,9 +142,9 @@ function menuScene(c, tt) {
 let lastT = performance.now(), menuT = 0; const menuTune = Music(116, 0, 392, .22);
 function frame(now) {
   requestAnimationFrame(frame); const dt = clamp((now - lastT) / 1000, 0, .1); lastT = now; G.t += dt; const c = ctx;
-  const now1 = now / 1000, ev = Voice.on ? Voice.poll(now1) : null; if (screen === 'voice') teach(ev, dt, now1);
-  if (mode === 'count') { const b = Math.ceil(count); count -= dt; if (Math.ceil(count) !== b && count > 0) Sound.sfx('tick'); if (count <= 0) { mode = 'play'; Sound.sfx('go'); } }
-  if (mode === 'play') { if (!ending) { t += dt; lvl.music.run(t); if (Voice.on) { if (ev && (ev.k || lvl.any) && lvl.say) lvl.say(ev.k, ev.lag); if (lvl.hum) lvl.hum(Voice.humming(now1), Voice.loud, dt); } lvl.update(dt, t); if (lvl.done()) { ending = .001; if (lvl.up) lvl.up(0, 0); Sound.sfx('end'); } } else if ((ending += dt) > 1.3) { finish(); } }
+  Voice.freeze = !!(lvl && lvl.blow); const now1 = now / 1000, ev = Voice.on ? Voice.poll(now1) : null; if (screen === 'voice') teach(ev, dt);
+  if (mode === 'count') { const b = Math.ceil(count); count -= dt; if (Math.ceil(count) !== b && count > 0) Sound.sfx('tick'); if (count <= 0) { mode = 'play'; Sound.sfx('go'); Voice.mask = now1 + .45; } }
+  if (mode === 'play') { if (!ending) { t += dt; if (!(Voice.on && lvl.blow)) lvl.music.run(t); if (Voice.on) { if (ev && lvl.say) lvl.say(ev.lag); if (lvl.hum) lvl.hum(lvl.blow ? Voice.blowing(now1) : Voice.humming(now1), Voice.loud, dt); } lvl.update(dt, t); if (lvl.done()) { ending = .001; if (lvl.up) lvl.up(0, 0); Sound.sfx('end'); } } else if ((ending += dt) > 1.3) { finish(); } }
   if (mode === 'menu' && !document.hidden) { menuT += dt; menuTune.run(menuT); }
   if (mode !== 'pause') FX.update(dt);
   c.setTransform(G.px, 0, 0, G.px, 0, 0);
