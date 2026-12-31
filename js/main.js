@@ -1,8 +1,8 @@
 // 主程式：畫面切換、輸入、主迴圈、存檔
 {
 const $ = id => document.getElementById(id), stage = $('stage'), ctx = stage.getContext('2d'), KEY = 'sansing-v1';
-const save = { name: '', best: Array(8).fill(null), muted: false };
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { save.name = String(s.name || '').slice(0, 10); save.muted = !!s.muted; if (Array.isArray(s.best)) save.best = save.best.map((_, i) => Number.isFinite(s.best[i]) ? clamp(Math.round(s.best[i]), 0, 100) : null); } } catch (e) {}
+const save = { name: '', best: Array(8).fill(null), muted: false, tpl: null, speak: null }; let want = false;
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { save.name = String(s.name || '').slice(0, 10); save.muted = !!s.muted; const okT = s.tpl && 'ABC'.split('').every(k => Array.isArray(s.tpl[k]) && s.tpl[k].length && s.tpl[k].every(v => Array.isArray(v) && v.length === 24 && v.every(Number.isFinite))); if (okT && Number.isFinite(s.speak)) { save.tpl = Voice.tpl = s.tpl; save.speak = Voice.speak = s.speak; } if (Array.isArray(s.best)) save.best = save.best.map((_, i) => Number.isFinite(s.best[i]) ? clamp(Math.round(s.best[i]), 0, 100) : null); } } catch (e) {}
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 const total = () => save.best.reduce((a, b) => a + (b || 0), 0), cleared = () => save.best.filter(b => b !== null).length, allDone = () => cleared() === 8;
 const today = () => { const d = new Date(); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
@@ -29,18 +29,19 @@ const pic = (l, s = 200) => { const cv = el('canvas', { width: s, height: s }); 
 function show(s) {
   screen = s; document.querySelectorAll('.screen').forEach(e => e.hidden = e.id !== 'screen-' + s); $('pause').hidden = s !== 'play';
   const e = $('screen-' + s); if (e) e.scrollTop = 0; if (s !== 'play' && s !== 'pause') { mode = 'menu'; lvl = null; }
-  if (s === 'map') drawMap(); if (s === 'final') drawFinal();
+  if (s === 'title' || s === 'final') Voice.stop(); if (s === 'map') drawMap(); if (s === 'final') drawFinal();
 }
 const nextStage = () => { const n = save.best.findIndex(b => b === null); return n < 0 ? 0 : n; };
 function drawMap() {
   const n = allDone() ? -1 : nextStage(); $('map-total').textContent = `${save.name || '小蔥農'}　目前 ${total()} / 800 分`;
   $('stages').replaceChildren(...LEVELS.map((l, i) => { const b = el('button', { disabled: save.best[i] === null && i !== n, className: i === n ? 'now' : '' }, pic(l), l.name, el('small', { textContent: save.best[i] !== null ? `${l.verb}　${save.best[i]} 分` : i === n ? '挑戰這一關' : '尚未解鎖' })); b.style.setProperty('--c', l.color); b.onclick = () => { Sound.sfx('click'); intro(i); }; return el('li', {}, b); }));
+  $('map-voice').textContent = want ? '重新練發音' : '開麥克風玩';
   $('map-next').textContent = allDone() ? '領取農夫卡' : `前往第 ${n + 1} 關`;
 }
 function intro(i) {
-  idx = i; const l = LEVELS[i]; show('intro'); icon($('intro-pic'), l.icon, l.color); $('intro-no').textContent = `第 ${i + 1} 關　${l.verb}`; $('intro-no').style.setProperty('--c', l.color); $('intro-name').textContent = l.name; $('intro-goal').textContent = l.goal; $('intro-how').replaceChildren(...l.how.map(s => el('li', { textContent: s })));
+  idx = i; const l = LEVELS[i]; show('intro'); icon($('intro-pic'), l.icon, l.color); $('intro-no').textContent = `第 ${i + 1} 關　${l.verb}`; $('intro-no').style.setProperty('--c', l.color); $('intro-name').textContent = l.name; $('intro-goal').textContent = l.goal; $('intro-how').replaceChildren(...(want ? l.say : l.how).map(s => el('li', { textContent: s })));
 }
-function play() { Sound.init(); lvl = LEVELS[idx].make(); t = 0; count = 2; ending = 0; G.combo = G.maxCombo = 0; G.pops = []; G.bits = []; G.keys = {}; G.moodT = 0; pid = null; mode = 'count'; show('play'); Sound.sfx('tick'); }
+async function play() { if (!(await ensureMic())) return; Sound.init(); lvl = LEVELS[idx].make(); t = 0; count = 2; ending = 0; G.combo = G.maxCombo = 0; G.pops = []; G.bits = []; G.keys = {}; G.moodT = 0; pid = null; mode = 'count'; show('play'); Sound.sfx('tick'); }
 function pause() { if (mode !== 'play' && mode !== 'count') return; if (lvl && lvl.up) lvl.up(0, 0); pid = null; G.keys = {}; G.was = mode; mode = 'pause'; show('pause'); }
 function finish() {
   const l = LEVELS[idx], s = Math.round(clamp(lvl.pts(), 0, 100)), old = save.best[idx], first = old === null; save.best[idx] = Math.max(s, old || 0); store(); const mc = G.maxCombo; show('result');
@@ -79,13 +80,44 @@ $('save').onclick = async () => {
 };
 $('reset').onclick = e => { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = '再按一次，清除成績'; setTimeout(() => { delete $('reset').dataset.sure; $('reset').textContent = '全部重新挑戰'; }, 3500); return; } save.best.fill(null); store(); show('map'); };
 
+// ── 麥克風與發音練習 ──
+async function openMic() {
+  $('mic-err').hidden = true;
+  try { await Voice.start(); want = true; return true; } catch (e) {
+    want = false; const n = e && e.name; $('mic-err').textContent = n === 'NotFoundError' ? '找不到麥克風，可以先用按的玩。' : n === 'NotAllowedError' || n === 'SecurityError' ? '麥克風沒有開啟。如果剛按了允許，請再按一次。在 App 裡面打不開時，請改用 Chrome 瀏覽器開啟這個遊戲。' : '這個瀏覽器不能用麥克風，請改用 Chrome，或先用按的玩。';
+    show('title'); $('mic-err').hidden = false; return false;
+  }
+}
+const ensureMic = async () => !want || (await openMic());
+const T3 = 3; let tr = null;
+function train() { show('voice'); tr = { step: -1, a: 0, q: [], got: { A: [], B: [], C: [] }, dbs: [], hot: -90 }; Voice.tpl = null; Voice.speak = null; Voice.floor = -50; $('v-go').hidden = true; label('安靜一下', '先聽聽你家有多吵，兩秒就好'); }
+function label(w, s) { $('v-word').textContent = w; $('v-tip').textContent = s; const k = 'ABC'[tr.step]; $('v-dots').replaceChildren(...(k ? [0, 1, 2].map(i => el('i', { className: tr.got[k][i] ? 'on' : '' })) : [])); }
+const ask = s => label(`「${SOUNDS['ABC'[tr.step]]}！」`, s || ['短短地喊三次，像打大鼓', '短短地喊三次，像敲鼓邊', '短短地喊三次，像在打招呼'][tr.step]);
+function teach(ev, dt, now) {
+  const m = $('v-meter'); m.style.setProperty('--v', clamp((Voice.db + 70) / 60) * 100 + '%'); m.style.setProperty('--t', clamp((Voice.thr + 70) / 60) * 100 + '%'); if (!tr) return; tr.a += dt;
+  if (tr.step < 0) { if (tr.a > .5) tr.q.push(Voice.db); if (tr.a > 2.2) { tr.q.sort((a, b) => a - b); Voice.floor = clamp(tr.q[Math.floor(tr.q.length * .85)] || -55, -75, -22); tr.step = 0; tr.a = 0; ask(); } return; }
+  if (tr.step > 2) { if (ev && ev.k) { $('v-word').textContent = `「${SOUNDS[ev.k]}」`; $('v-tip').textContent = '聽到了！三種都試試看，會分對就可以下田'; } return; }
+  tr.hot = Math.max(Voice.db, tr.hot - dt * 60); if (!ev || !ev.first || tr.a < .35) return; // 只收每次開口的第一個音，尾音不算
+  const k = 'ABC'[tr.step]; tr.got[k].push(ev.v.map(x => Math.round(x * 10) / 10)); tr.dbs.push(tr.hot); tr.a = 0; Sound.sfx('ok'); ask('很好，再一次');
+  if (tr.got[k].length < T3) return; tr.step++;
+  if (tr.step < 3) { ask(); return; }
+  // 每個練習音拿去和其他練習音比，確認三種發音分得開
+  const bad = 'ABC'.split('').filter(k => tr.got[k].some((v, i) => { const o = {}; for (const q of 'ABC') o[q] = tr.got[q].filter((_, j) => q !== k || j !== i); return Voice.match(v, o) !== k; }));
+  if (bad.length && (tr.fail = (tr.fail || 0) + 1) < 3) { const s = bad.map(k => `「${SOUNDS[k]}」`).join(''); for (const k of 'ABC') tr.got[k] = []; tr.step = 0; tr.a = -.8; ask(`${s}聽起來太像別的音，咬字清楚一點再來一次`); return; }
+  Voice.tpl = save.tpl = tr.got; Voice.speak = save.speak = tr.dbs.sort((a, b) => a - b)[4]; store(); label('學會了！', bad.length ? '有些音很像，玩的時候咬字誇張一點喔' : '隨便喊一個「咚」「恰」「咿」試試看'); $('v-go').hidden = false;
+}
+
 // ── 按鈕 ──
 $('facts').append(...LEVELS.map(l => el('li', {}, pic(l), el('div', {}, el('h3', { textContent: l.verb }), el('p', { textContent: l.fact })))));
 $('name').value = save.name; $('name').oninput = e => { save.name = e.target.value.trim().slice(0, 10); store(); };
-$('start').onsubmit = e => { e.preventDefault(); document.activeElement.blur(); Sound.init(); Sound.sfx('go'); cleared() ? show('map') : intro(0); };
+const begin = () => { Sound.init(); Sound.sfx('go'); cleared() ? show('map') : intro(0); };
+$('start').onsubmit = async e => { e.preventDefault(); document.activeElement.blur(); if (!(await openMic())) return; save.tpl ? begin() : train(); };
+$('tap-only').onclick = $('v-skip').onclick = () => { want = false; Voice.stop(); begin(); };
+$('v-redo').onclick = () => train(); $('v-go').onclick = begin;
+$('map-voice').onclick = async () => { if (await openMic()) train(); };
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (!g) return; Sound.init(); Sound.sfx('click'); if (g.dataset.go === 'book') bookFrom = screen; if (g.dataset.go === 'title') $('name').value = save.name; show(g.dataset.go); });
 $('book-back').onclick = () => show(bookFrom); $('map-next').onclick = () => { Sound.init(); onward(); }; $('intro-go').onclick = play; $('res-next').onclick = onward; $('res-again').onclick = play; $('retry').onclick = play; $('quit').onclick = () => show('map'); $('pause').onclick = pause;
-$('resume').onclick = () => { Sound.init(); mode = G.was; show('play'); };
+$('resume').onclick = async () => { if (!(await ensureMic())) return; Sound.init(); mode = G.was; show('play'); };
 const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`; $('pause').innerHTML = svg('<path d="M8 5v14M16 5v14"/>');
 const muteUI = () => { $('mute').innerHTML = svg('<path d="M4 9v6h4l5 4V5L8 9z"/>' + (save.muted ? '<path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M17 8c2 2 2 6 0 8M20 5c4 4 4 10 0 14"/>')); $('mute').setAttribute('aria-label', save.muted ? '開啟聲音' : '關閉聲音'); };
 $('mute').onclick = () => { save.muted = !save.muted; Sound.setMuted(save.muted); Sound.init(); store(); muteUI(); }; Sound.setMuted(save.muted); muteUI();
@@ -98,14 +130,15 @@ for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, e => {
 addEventListener('contextmenu', e => { if (e.target === stage) e.preventDefault(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (mode === 'play' || mode === 'count') pause(); return; } if (mode !== 'play' && mode !== 'count') return; if (e.ctrlKey || e.metaKey || e.altKey) return; if (/^(Arrow|\s$)/.test(e.key)) e.preventDefault(); if (e.repeat) return; G.keys[e.key] = true; if (live() && lvl.key) lvl.key(e.key, true); });
 addEventListener('keyup', e => { delete G.keys[e.key]; if (live() && lvl.key && lvl.key.length > 1) lvl.key(e.key, false); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (Sound.ctx) Sound.ctx.suspend().catch(() => {}); } else if (Sound.ctx) Sound.ctx.resume().catch(() => {}); }); addEventListener('blur', () => { if (mode === 'play') pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); Voice.stop(); if (screen === 'voice') show('title'); if (Sound.ctx) Sound.ctx.suspend().catch(() => {}); } else if (Sound.ctx) Sound.ctx.resume().catch(() => {}); }); addEventListener('blur', () => { if (mode === 'play') pause(); });
 
 // ── 主迴圈 ──
 function resize() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2); view = Math.min(h / 800, w / 368); G.W = w / view; G.H = h / view; stage.width = Math.round(w * d); stage.height = Math.round(h * d); G.px = view * d; }
 addEventListener('resize', resize); resize();
 function hud(c) {
   const W = G.W, right = W - 122 / view - 6; rr(c, 10, 12, Math.max(150, right - 12), 52, 26); fs(c, 'rgba(20,58,44,.9)'); txt(c, LEVELS[idx].name, 30, 38, W < 480 ? 18 : 23, '#fff', INK, 0, 'left'); txt(c, `${Math.round(clamp(lvl.pts(), 0, 100))} 分`, right - 14, 38, 24, C.sun, INK, 0, 'right');
-  rr(c, 10, 72, W - 20, 15, 8); fs(c, 'rgba(255,255,255,.8)', 3.5); const p = clamp(lvl.prog()); if (p > .01) { rr(c, 12, 74, (W - 24) * p, 11, 6); fs(c, p > .8 ? C.coral : C.leaf); } 
+  const bw = W - (Voice.on ? 98 : 20); rr(c, 10, 72, bw, 15, 8); fs(c, 'rgba(255,255,255,.8)', 3.5); const p = clamp(lvl.prog()); if (p > .01) { rr(c, 12, 74, (bw - 4) * p, 11, 6); fs(c, p > .8 ? C.coral : C.leaf); } 
+  if (Voice.on) { const x = W - 43, y = 80, n = performance.now() / 1000; rr(c, x - 33, y - 14, 66, 28, 14); fs(c, Voice.db > Voice.thr ? C.coral : 'rgba(20,58,44,.85)', 3.5); if (n - Voice.heardAt < .6) txt(c, Voice.heard, x, y + 1, 20); else for (let i = 0; i < 5; i++) { const h = 4 + clamp((Voice.db - Voice.floor) / 30) * 18 * [.5, .8, 1, .8, .5][i]; rr(c, x - 21 + i * 9, y - h / 2, 6, h, 3); fs(c, '#fff'); } }
   if (G.combo > 2) { txt(c, G.combo, W - 44, 232, 44, C.sun, INK, 9); txt(c, '連擊', W - 44, 264, 17, '#fff', INK, 5); }
 }
 function menuScene(c, tt) {
@@ -116,8 +149,9 @@ function menuScene(c, tt) {
 let lastT = performance.now(), menuT = 0; const menuTune = Music(116, 0, 392, .22);
 function frame(now) {
   requestAnimationFrame(frame); const dt = clamp((now - lastT) / 1000, 0, .1); lastT = now; G.t += dt; const c = ctx;
+  const now1 = now / 1000, ev = Voice.on ? Voice.poll(now1) : null; if (screen === 'voice') teach(ev, dt, now1);
   if (mode === 'count') { const b = Math.ceil(count); count -= dt; if (Math.ceil(count) !== b && count > 0) Sound.sfx('tick'); if (count <= 0) { mode = 'play'; Sound.sfx('go'); } }
-  if (mode === 'play') { if (!ending) { t += dt; lvl.music.run(t); lvl.update(dt, t); if (lvl.done()) { ending = .001; if (lvl.up) lvl.up(0, 0); Sound.sfx('end'); } } else if ((ending += dt) > 1.3) { finish(); } }
+  if (mode === 'play') { if (!ending) { t += dt; lvl.music.run(t); if (Voice.on) { if (ev && (ev.k || lvl.any) && lvl.say) lvl.say(ev.k, ev.lag); if (lvl.hum) lvl.hum(Voice.humming(now1), Voice.loud, dt); } lvl.update(dt, t); if (lvl.done()) { ending = .001; if (lvl.up) lvl.up(0, 0); Sound.sfx('end'); } } else if ((ending += dt) > 1.3) { finish(); } }
   if (mode === 'menu' && !document.hidden) { menuT += dt; menuTune.run(menuT); }
   if (mode !== 'pause') FX.update(dt);
   c.setTransform(G.px, 0, 0, G.px, 0, 0);

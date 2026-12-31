@@ -8,7 +8,7 @@ const Sound = {
     try {
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : .7;
+      this.level();
       const comp = this.ctx.createDynamicsCompressor();
       this.master.connect(comp); comp.connect(this.ctx.destination);
       const b = this.ctx.createBuffer(1, this.ctx.sampleRate * .5, this.ctx.sampleRate), d = b.getChannelData(0);
@@ -17,7 +17,9 @@ const Sound = {
       this.ctx.resume().catch(() => {});
     } catch (e) { this.ctx = null; }
   },
-  setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : .7; },
+  setMuted(m) { this.muted = m; this.level(); },
+  // 開麥克風時把音樂轉小，避免喇叭聲被當成玩家的聲音
+  level() { if (this.master) this.master.gain.value = this.muted ? 0 : typeof Voice !== 'undefined' && Voice.on ? .24 : .7; },
   get ok() { return this.ctx && this.ctx.state === 'running'; },
   tone(type, f0, f1, when, dur, vol) {
     if (!this.ok) return;
