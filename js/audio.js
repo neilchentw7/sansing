@@ -76,6 +76,9 @@ function Music(bpm, tune = 0, root = 392, drumVol = .28) {
         if (i % 4 === 0) Sound.tone('triangle', root / 4 * 2 ** ([0, 0, 7, 5][(i >> 3) % 4] / 12), root / 4 * 2 ** ([0, 0, 7, 5][(i >> 3) % 4] / 12), w, .3, .26);
         const dv = typeof Voice !== 'undefined' && Voice.on ? drumVol * .35 : drumVol; // 鼓聲最容易被誤認成出聲
         if (i % 4 === 0) Sound.don(w, dv); if (i % 4 === 2) Sound.ka(w, dv * .45);
+        // 反拍的和聲與搖鈴，讓曲子更輕快
+        if (i % 2) { Sound.hiss(w, .035, dv * .16, 6500); if (i % 4 === 1) Sound.pluck(root * 2 ** ([4, 7, 2, 0][(i >> 3) % 4] / 12), w, .05); }
+        if (i % 16 === 14) Sound.don(w, dv * .55);
         if (i % 16 === 15) Sound.don(w, dv * .7);
       }
     },

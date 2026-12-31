@@ -1,0 +1,18 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "scores": {
+      ".read": true,
+      ".indexOn": ["total"],
+      "$id": {
+        ".write": "newData.exists() && (!data.exists() || (newData.child('name').val() === data.child('name').val() && newData.child('total').val() > data.child('total').val()))",
+        ".validate": "$id.length <= 40 && newData.hasChildren(['name', 'total', 'at'])",
+        "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 10" },
+        "total": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 === 0" },
+        "at": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

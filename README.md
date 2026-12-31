@@ -1,14 +1,28 @@
 # 三星蔥的一生
 
-宜蘭三星蔥種植小遊戲：從整地、鋪草、分株、插蔥、顧水、除蟲、拔蔥、洗蔥到吹乾，九關各 100 分、滿分 900 分，結算後取得農夫卡並下載紀念桌布。
+宜蘭三星蔥種植小遊戲：從整地、鋪草、分株、插蔥、顧水、除蟲、拔蔥、洗蔥、吹乾到裝箱，十關各 100 分、滿分 1000 分，結算後取得農夫卡、下載紀念桌布，也可以登上排行榜。
 
 純 HTML、CSS、JavaScript，沒有建置步驟，也沒有外部圖檔或音檔。直接用瀏覽器打開 `index.html` 就能玩（字型由 Google Fonts 載入）。
 
 | 檔案 | 內容 |
 | --- | --- |
-| `js/levels.js` | 九個關卡、譜面、難度參數、農法知識、卡片等級分數 |
+| `js/levels.js` | 十個關卡、譜面、難度參數、農法知識、卡片等級分數 |
 | `js/art.js` | 角色與場景繪圖 |
 | `js/audio.js` | 即時合成的音樂與音效 |
 | `js/voice.js` | 麥克風出聲偵測（只看有沒有出聲與時機，不錄音） |
+| `js/shake.js` | 手機搖晃偵測（第 10 關） |
+| `js/board.js` | 排行榜，資料庫網址填在 `Board.URL` |
+| `database.rules.json` | 排行榜資料庫的存取規則 |
 | `js/wallpaper.js` | 農夫卡與桌布 |
 | `js/main.js` | 畫面流程、輸入、存檔 |
+
+## 開啟排行榜（GitHub Pages 版）
+
+GitHub Pages 只能放網頁，不能存資料，所以排行榜另外用 Firebase Realtime Database。
+
+1. 到 https://console.firebase.google.com 建立專案，不需要開 Google Analytics。
+2. 左側選「Realtime Database」，按「建立資料庫」，以鎖定模式開始。
+3. 在「規則」分頁貼上 `database.rules.json` 的內容並發布。
+4. 把資料庫網址填進 `js/board.js` 的 `URL`。這個網址不是密碼，可以公開。
+
+成績由玩家的瀏覽器送出，規則只能擋掉格式不對或超過 1000 分的資料，擋不住刻意作假。要刪除紀錄，請在 Firebase 主控台操作。

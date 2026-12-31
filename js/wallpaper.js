@@ -31,11 +31,11 @@ function drawPaper(c, kind, d) {
     txt(c, '三星蔥的一生', W / 2, 620, 118, '#fff', INK, 26); 
     rr(c, 70, 1545, W - 140, 440, 60); fs(c, '#fffef2', 12); rr(c, W / 2 - 300, 1490, 600, 108, 54); fs(c, T.c1, 12); txt(c, T.name, W / 2, 1545, 68, '#fff', INK, 15);
     txt(c, d.name, W / 2, 1666, fit(c, d.name, 800, 74), INK); txt(c, d.total, W / 2 + 40, 1782, 150, C.coral, INK, 22, 'right'); txt(c, `/ ${FULL} 分`, W / 2 + 70, 1804, 56, INK, INK, 0, 'left');
-    d.scores.forEach((s, n) => { const x = 142 + n * 99.5; txt(c, LEVELS[n].verb.slice(0, 2), x, 1890, 32, INK); txt(c, s, x, 1935, 38, C.leafD); });
+    d.scores.forEach((s, n) => { const x = 139 + n * 89; txt(c, LEVELS[n].verb.slice(0, 2), x, 1890, 32, INK); txt(c, s, x, 1935, 38, C.leafD); });
     txt(c, `${T.rank}　${d.date}`, W / 2, 2055, 42, '#fff', INK, 12);
   } else {
     const x = 1010, w = 830; txt(c, '三星蔥的一生', x + w / 2, 160, 126, '#fff', INK, 28); rr(c, x, 300, w, 640, 60); fs(c, '#fffef2', 12); rr(c, x + w / 2 - 310, 244, 620, 112, 56); fs(c, T.c1, 12); txt(c, T.name, x + w / 2, 302, 70, '#fff', INK, 15);
     txt(c, d.name, x + w / 2, 430, fit(c, d.name, 720, 78), INK); txt(c, d.total, x + w / 2 + 50, 566, 170, C.coral, INK, 24, 'right'); txt(c, `/ ${FULL} 分`, x + w / 2 + 84, 594, 60, INK, INK, 0, 'left');
-    d.scores.forEach((s, n) => { const a = n < 5 ? x + 99 + n * 158 : x + 178 + (n - 5) * 158, b = 710 + (n < 5 ? 0 : 110); txt(c, LEVELS[n].verb, a, b, 33, INK); txt(c, s, a, b + 46, 46, C.leafD); }); txt(c, `${T.rank}　${d.date}`, x + w / 2, 992, 40, '#fff', INK, 12);
+    d.scores.forEach((s, n) => { const a = n < 5 ? x + 99 + n * 158 : x + 99 + (n - 5) * 158, b = 710 + (n < 5 ? 0 : 110); txt(c, LEVELS[n].verb, a, b, 33, INK); txt(c, s, a, b + 46, 46, C.leafD); }); txt(c, `${T.rank}　${d.date}`, x + w / 2, 992, 40, '#fff', INK, 12);
   }
 }

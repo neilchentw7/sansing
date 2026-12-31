@@ -1,8 +1,8 @@
 // 主程式：畫面切換、輸入、主迴圈、存檔
 {
 const $ = id => document.getElementById(id), stage = $('stage'), ctx = stage.getContext('2d'), KEY = 'sansing-v1';
-const save = { name: '', best: Array(LEVELS.length).fill(null), muted: false }; let want = false;
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { save.name = String(s.name || '').slice(0, 10); save.muted = !!s.muted; if (Array.isArray(s.best)) save.best = save.best.map((_, i) => Number.isFinite(s.best[i]) ? clamp(Math.round(s.best[i]), 0, 100) : null); } } catch (e) {}
+const save = { name: '', best: Array(LEVELS.length).fill(null), muted: false, v: 2 }; let want = false;
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { save.name = String(s.name || '').slice(0, 10); save.muted = !!s.muted; if (Array.isArray(s.best)) save.best = save.best.map((_, i) => Number.isFinite(s.best[i]) ? clamp(Math.round(s.best[i]), 0, 100) : null); if (!(s.v >= 2)) save.best[8] = null; } } catch (e) {}
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 const total = () => save.best.reduce((a, b) => a + (b || 0), 0), cleared = () => save.best.filter(b => b !== null).length, allDone = () => cleared() === LEVELS.length;
 const today = () => { const d = new Date(); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
@@ -19,6 +19,7 @@ function icon(cv, kind, col) {
   if (kind === 'drop') drop(c, 50, 58, 23, 'idle', 1);
   if (kind === 'bug') caterpillar(c, 49, 58, 1.15, 1);
   if (kind === 'fan') { line(c, [[50, 50], [50, 96]], INK, 11); line(c, [[50, 50], [50, 96]], '#fff', 5); ell(c, 50, 44, 29, 29, '#eafcff', 4.5); for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + .4; ell(c, 50 + Math.cos(a) * 14, 44 + Math.sin(a) * 14, 12, 6.5, '#8be04e', 2.5, INK, a + .4); } ell(c, 50, 44, 6, 6, C.sun, 3); }
+  if (kind === 'box') { for (const q of [-1, 0, 1]) onion(c, 50 + q * 14, 62, 50, { lw: 3.5, w: 10, roots: 0, white: .2, sway: q * .08 }); rr(c, 24, 46, 52, 38, 5); fs(c, '#e2ab6a', 4.5); for (const p of [[[24, 60], [76, 60]], [[50, 46], [50, 84]]]) { line(c, p, INK, 7); line(c, p, '#ffe08a', 3.5); } }
   if (kind === 'onion') onion(c, 50, 92, 86, { lw: 4, w: 15, white: .45 });
   if (kind === 'wash') { c.fillStyle = '#48cdf0'; c.fillRect(0, 62, 100, 40); onion(c, 40, 78, 66, { lw: 3.5, w: 11 }); onion(c, 58, 80, 70, { lw: 3.5, w: 11 }); for (const [x, y, r] of [[24, 68, 9], [76, 70, 11], [66, 82, 6], [34, 86, 7]]) ell(c, x, y, r, r, 'rgba(255,255,255,.9)', 2.5); }
   c.restore(); ell(c, 50, 50, 46, 46, null, 5);
@@ -30,7 +31,7 @@ const pic = (l, s = 200) => { const cv = el('canvas', { width: s, height: s }); 
 function show(s) {
   screen = s; document.querySelectorAll('.screen').forEach(e => e.hidden = e.id !== 'screen-' + s); $('pause').hidden = s !== 'play';
   const e = $('screen-' + s); if (e) e.scrollTop = 0; if (s !== 'play' && s !== 'pause') { mode = 'menu'; lvl = null; }
-  if (s === 'title' || s === 'final') Voice.stop(); if (s === 'map') drawMap(); if (s === 'final') drawFinal();
+  if (s === 'title' || s === 'final') Voice.stop(); if (s === 'map') drawMap(); if (s === 'final') drawFinal(); if (s === 'board') drawBoard();
 }
 const nextStage = () => { const n = save.best.findIndex(b => b === null); return n < 0 ? 0 : n; };
 function drawMap() {
@@ -40,9 +41,15 @@ function drawMap() {
   $('map-next').textContent = allDone() ? '領取農夫卡' : `前往第 ${n + 1} 關`;
 }
 function intro(i) {
-  idx = i; const l = LEVELS[i]; show('intro'); icon($('intro-pic'), l.icon, l.color); $('intro-no').textContent = `第 ${i + 1} 關　${l.verb}`; $('intro-no').style.setProperty('--c', l.color); $('intro-name').textContent = l.name; $('intro-goal').textContent = l.goal; $('intro-how').replaceChildren(...(want ? l.say : l.how).map(s => el('li', { textContent: s })));
+  idx = i; const l = LEVELS[i]; show('intro'); icon($('intro-pic'), l.icon, l.color); $('intro-no').textContent = `第 ${i + 1} 關　${l.verb}`; $('intro-no').style.setProperty('--c', l.color); $('intro-name').textContent = l.name; $('intro-goal').textContent = l.goal; $('intro-how').replaceChildren(...((l.shake ? matchMedia('(pointer: coarse)').matches : want) ? l.say : l.how).map(s => el('li', { textContent: s })));
 }
-async function play() { if (!(await ensureMic())) return; Sound.init(); lvl = LEVELS[idx].make(); t = 0; count = 2; ending = 0; G.combo = G.maxCombo = 0; G.pops = []; G.bits = []; G.keys = {}; G.moodT = 0; G.act = null; pid = null; mode = 'count'; show('play'); Sound.sfx('tick'); }
+let busy = false; const GO = 'sansing-go';
+async function play() {
+  if (busy) return; busy = true;
+  try { if (LEVELS[idx].shake) { Voice.stop(); Sound.init(); await Shake.ask(() => { try { localStorage.setItem(GO, Date.now()); } catch (e) {} }); try { localStorage.removeItem(GO); } catch (e) {} } else if (!(await ensureMic())) return; } finally { busy = false; }
+  Sound.init(); lvl = LEVELS[idx].make(); t = 0; count = 2; ending = 0; G.combo = G.maxCombo = 0; G.pops = []; G.bits = []; G.keys = {}; G.moodT = 0; G.act = null; pid = null; mode = 'count'; show('play'); Sound.sfx('tick');
+}
+Shake.cb = s => { if (live() && lvl.shake) lvl.shake(s); };
 function pause() { if (mode !== 'play' && mode !== 'count') return; if (lvl && lvl.up) lvl.up(0, 0); pid = null; G.keys = {}; G.was = mode; mode = 'pause'; show('pause'); }
 function finish() {
   const l = LEVELS[idx], s = Math.round(clamp(lvl.pts(), 0, 100)), old = save.best[idx], first = old === null; save.best[idx] = Math.max(s, old || 0); store(); const mc = G.maxCombo; show('result');
@@ -80,6 +87,24 @@ $('save').onclick = async () => {
   const a = el('a', { href: url, download: filename }); document.body.append(a); a.click(); a.remove(); note.textContent = '開始下載了。沒有反應的話，請長按圖片儲存。';
 };
 $('reset').onclick = e => { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = '再按一次，清除成績'; setTimeout(() => { delete $('reset').dataset.sure; $('reset').textContent = '全部重新挑戰'; }, 3500); return; } save.best.fill(null); store(); show('map'); };
+
+// ── 排行榜 ──
+let asked = 0;
+async function drawBoard(note = '') {
+  const my = ++asked, say = s => { $('board-note').textContent = s; }, list = $('ranks'); say(note || '讀取中…');
+  try {
+    const api = await Board.open(); if (my !== asked) return; if (!api) { list.replaceChildren(); say(window.claude && window.claude.use ? '這裡連不到排行榜。請用瀏覽器開啟並登入 Claude 再試。' : '排行榜還沒接上資料庫，很快就會開張。'); return; }
+    const rows = Board.sort(await Board.limit(api.list())); if (my !== asked) return; let rank = 0, prev = -1;
+    list.replaceChildren(...rows.slice(0, 50).map((r, i) => { if (r.total !== prev) { rank = i + 1; prev = r.total; } return el('li', { className: (r.me ? 'me ' : '') + (rank < 4 ? 'top' + rank : '') }, el('b', { textContent: rank }), el('span', { textContent: r.name }), el('small', { textContent: tierOf(r.total).name }), el('strong', { textContent: r.total })); }));
+    say(note || (rows.length ? `共 ${rows.length} 位蔥農上榜` : '還沒有人上榜，快來當第一名！'));
+  } catch (e) { if (my === asked) say('排行榜讀取失敗，請稍後再試一次。'); }
+}
+$('post').onclick = async () => {
+  const b = $('post'), note = $('post-note'), name = (save.name || '').trim(); if (!allDone()) return; if (!name) { note.textContent = '先在下面填好姓名，再送出。'; $('name2').focus(); return; }
+  b.disabled = true; note.textContent = '送出中…';
+  try { const api = await Board.open(); if (!api) { note.textContent = window.claude && window.claude.use ? '這裡連不到排行榜。請用瀏覽器開啟並登入 Claude 再試。' : '排行榜還沒接上資料庫，很快就會開張。'; return; } await Board.limit(api.add(name, total())); note.textContent = ''; bookFrom = 'final'; show('board'); drawBoard(`${name}，${total()} 分上榜了！`); }
+  catch (e) { note.textContent = e && e.code === 'invalid_argument' ? '這個帳號只能看排行榜，不能上榜。' : '沒有送出成功，請再按一次。'; } finally { b.disabled = false; }
+};
 
 // ── 麥克風與發音練習 ──
 async function openMic() {
@@ -126,9 +151,9 @@ $('start').onsubmit = async e => { e.preventDefault(); document.activeElement.bl
 $('tap-only').onclick = $('v-skip').onclick = () => { want = false; Voice.stop(); begin(); };
 $('v-redo').onclick = async () => { Voice.stop(); if (await openMic()) train(); }; $('v-go').onclick = () => { tr = null; if ($('v-go').dataset.tap) { want = false; Voice.stop(); } begin(); };
 $('map-voice').onclick = async () => { if (await openMic()) train('map'); };
-document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (!g) return; Sound.init(); Sound.sfx('click'); if (g.dataset.go === 'book') bookFrom = screen; if (g.dataset.go === 'title') $('name').value = save.name; show(g.dataset.go); });
-$('book-back').onclick = () => show(bookFrom); $('map-next').onclick = () => { Sound.init(); onward(); }; $('intro-go').onclick = play; $('res-next').onclick = onward; $('res-again').onclick = play; $('retry').onclick = play; $('quit').onclick = () => show('map'); $('pause').onclick = pause;
-$('resume').onclick = async () => { if (!(await ensureMic())) return; Sound.init(); mode = G.was; show('play'); };
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (!g) return; Sound.init(); Sound.sfx('click'); if (g.dataset.go === 'book' || g.dataset.go === 'board') bookFrom = screen; if (g.dataset.go === 'title') $('name').value = save.name; show(g.dataset.go); });
+$('book-back').onclick = $('board-back').onclick = () => show(bookFrom); $('map-next').onclick = () => { Sound.init(); onward(); }; $('intro-go').onclick = play; $('res-next').onclick = onward; $('res-again').onclick = play; $('retry').onclick = play; $('quit').onclick = () => show('map'); $('pause').onclick = pause;
+$('resume').onclick = async () => { if (!LEVELS[idx].shake && !(await ensureMic())) return; Sound.init(); mode = G.was; show('play'); };
 const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`; $('pause').innerHTML = svg('<path d="M8 5v14M16 5v14"/>');
 const muteUI = () => { $('mute').innerHTML = svg('<path d="M4 9v6h4l5 4V5L8 9z"/>' + (save.muted ? '<path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M17 8c2 2 2 6 0 8M20 5c4 4 4 10 0 14"/>')); $('mute').setAttribute('aria-label', save.muted ? '開啟聲音' : '關閉聲音'); };
 $('mute').onclick = () => { save.muted = !save.muted; Sound.setMuted(save.muted); Sound.init(); store(); muteUI(); }; Sound.setMuted(save.muted); muteUI();
@@ -159,7 +184,7 @@ function menuScene(c, tt) {
   const y = H * .6, s = Math.min(1.75, W / 250); for (const k of [-1, 1]) { onion(c, W / 2 + k * (W > 700 ? 330 : W * .45), y + 40, 330, { lw: 6, w: 32, sway: Math.sin(tt * 2 + k) * .05 }); if (W > 700) onion(c, W / 2 + k * 450, y + 70, 260, { lw: 6, w: 26, sway: Math.sin(tt * 2.2 + k) * .05 }); }
   mascot(c, W / 2 - 92 * s * .78, y + 6, s * .72, { t: tt + .4, coat: '#2a9fd8', item: 'hoe', flip: -1 }); mascot(c, W / 2 + 92 * s * .78, y + 6, s * .72, { t: tt + .8, coat: '#7d5be0', item: 'dibber' }); mascot(c, W / 2, y + 34, s, { t: tt, mood: Math.floor(tt / 2) % 2 ? 'happy' : 'idle' });
 }
-let lastT = performance.now(), menuT = 0; const menuTune = Music(116, 0, 392, .22);
+let lastT = performance.now(), menuT = 0; const menuTune = Music(136, 0, 392, .22);
 function frame(now) {
   requestAnimationFrame(frame); const dt = clamp((now - lastT) / 1000, 0, .1); lastT = now; G.t += dt; const c = ctx;
   Voice.freeze = !!(lvl && lvl.blow); const now1 = now / 1000, ev = Voice.on ? Voice.poll(now1) : null; if (screen === 'voice') teach(ev, dt);
@@ -175,6 +200,8 @@ function frame(now) {
   if (ending) { const k = 1 + Math.max(0, .2 - ending) * 5; txt(c, '完成！', G.W / 2, G.H * .46, 100 * k, C.sun, INK, 24); }
 }
 show('title'); requestAnimationFrame(frame);
+// 允許動作感應後頁面會重新載入，直接回到裝箱關
+try { const g = Number(localStorage.getItem(GO)); localStorage.removeItem(GO); if (Date.now() - g < 180000 && save.best[8] !== null) intro(9); } catch (e) {}
 const words = LEVELS.map(l => JSON.stringify([l.name, l.verb, l.make.toString().match(/[\u4e00-\u9fff，！。、]/g).join('')])).join('') + JSON.stringify(TIERS) + '三星蔥的一生預備開始完成連擊分起風了讚不錯哎呀按鍵漏掉錯邊小蔥農0123456789' + save.name;
 try { document.fonts.load(`900 30px "Chiron GoRound TC"`, words).catch(() => {}); } catch (e) {}
 // 測試用唯讀入口
