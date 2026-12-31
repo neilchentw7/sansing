@@ -43,6 +43,7 @@ const Sound = {
   pluck(f, w, v = .14) { this.tone('triangle', f, f, w, .32, v); this.tone('sawtooth', f * 2, f * 2, w, .09, v * .25); },
   sfx(n) {
     if (!this.ok) return;
+    if (Voice.on) Voice.mask = Math.max(Voice.mask, performance.now() / 1000 + .15); // 自己的音效剛響時先不聽
     const t = this.ctx.currentTime, p = (a, gap = .07, v = .16) => a.forEach((f, i) => this.pluck(f, t + i * gap, v));
     ({
       good: () => p([784, 1047], .05), ok: () => p([659], 0), bad: () => this.tone('sawtooth', 200, 90, t, .22, .16),

@@ -7,7 +7,7 @@ const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } c
 const total = () => save.best.reduce((a, b) => a + (b || 0), 0), cleared = () => save.best.filter(b => b !== null).length, allDone = () => cleared() === LEVELS.length;
 const today = () => { const d = new Date(); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
 G.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let screen = 'title', idx = 0, lvl = null, mode = 'menu', t = 0, count = 0, ending = 0, bookFrom = 'title', view = 1, pid = null;
+let screen = 'title', idx = 0, lvl = null, mode = 'menu', t = 0, count = 0, ending = 0, bookFrom = 'title', view = 1, ui = 1, pid = null;
 
 // ── 小圖示 ──
 function icon(cv, kind, col) {
@@ -91,13 +91,31 @@ async function openMic() {
 }
 const ensureMic = async () => !want || (await openMic());
 let tr = null; const say = (w, p) => { $('v-word').textContent = w; $('v-tip').textContent = p; };
+const goBtn = (text, tap) => { $('v-go').hidden = false; $('v-go').textContent = text; $('v-go').dataset.tap = tap ? 1 : ''; $('v-skip').hidden = !!tap; };
 // 先安靜聽一下現場（含遊戲音樂）有多吵，再請玩家喊一聲，就能開始
-function train() { show('voice'); tr = { ready: false, a: 0, q: [], hot: -90 }; Voice.speak = null; Voice.leak = -90; Voice.base = -75; tr.beeps = ['good', 'bad', 'pop', 'good']; Voice.floor = -45; $('v-go').hidden = true; say('噓～', '先安靜一下，遊戲會自己叮咚幾聲來校正'); }
+function train() {
+  show('voice'); tr = { ready: false, a: 0, wait: 0, tries: 0, q: [], beeps: ['good', 'bad', 'pop', 'good'] }; Voice.speak = null; Voice.leak = -90; Voice.floor = -45; Voice.hist = []; Voice.blank = 0; Voice.evAt = Voice.last;
+  goBtn('跳過測試，直接開始'); $('v-code').textContent = ''; say('噓～', '先安靜一下，遊戲會自己叮咚幾聲來校正');
+}
 function teach(ev, dt) {
-  const m = $('v-meter'); m.style.setProperty('--v', clamp((Voice.db + 70) / 60) * 100 + '%'); m.style.setProperty('--t', clamp((Voice.thr + 70) / 60) * 100 + '%'); if (!tr) return; tr.a += dt;
-  if (!tr.ready) { if (tr.a > .4 && tr.a < 1.4) tr.q.push(Voice.db); if (tr.a > 1.4) { Voice.leak = Math.max(Voice.leak, Voice.db); if (tr.beeps.length && tr.a > 1.45 + (4 - tr.beeps.length) * .3) Sound.sfx(tr.beeps.shift()); } if (tr.a > 2.9) { if (Voice.leak < Voice.floor + 5) Voice.leak = -90; tr.q.sort((a, b) => a - b); Voice.floor = clamp(tr.q[Math.floor(tr.q.length * .92)] ?? -55, -75, -20); Voice.base = Voice.floor - 3; tr.ready = true; say('「拔！」', '現在喊一聲試試看，什麼字都可以'); } return; }
-  tr.hot = Math.max(Voice.db, tr.hot - dt * 50); if (!ev) { if (Voice.active) Voice.speak = Math.max(Voice.speak ?? -90, tr.hot); return; }
-  say('聽到了！', '就是這樣，有出聲就算。可以多喊幾聲試試'); if ($('v-go').hidden) { $('v-go').hidden = false; Sound.sfx('ok'); }
+  const m = $('v-meter'), pct = d => clamp((d - Voice.floor + 8) / 45) * 100 + '%'; m.style.setProperty('--v', pct(Voice.db)); m.style.setProperty('--t', pct(Voice.thr)); if (!tr || Voice.starting) return;
+  // 訊號全空：換下一種開法；三種都不行就說清楚，讓玩家改用按的
+  if (Voice.blank > 1.2 && !tr.dead) {
+    if (tr.tries < Voice.MODES.length - 1) { tr.tries++; tr.a = 0; tr.ready = false; tr.q = []; tr.beeps = ['good', 'bad', 'pop', 'good']; Voice.leak = -90; say('接麥克風中…', `手機沒有送聲音進來，換個方式再試（${tr.tries}/${Voice.MODES.length - 1}）`); Voice.start((Voice.mode + 1) % Voice.MODES.length).catch(() => { if (tr) tr.tries = 9; }); return; }
+    tr.dead = true; say('收不到聲音', '麥克風開了，但手機沒有送出聲音。請關掉通話、錄音等正在用麥克風的 App，檢查手機的麥克風權限，再按「重新聽一次」。'); $('v-code').textContent = `檢查碼 ${Voice.why}`; goBtn('先用按的玩', true); return;
+  }
+  if (tr.dead) { if (Voice.live && Voice.db > -70) train(); return; }
+  tr.a += dt;
+  if (!tr.ready) {
+    if (tr.a > .4 && tr.a < 1.4) tr.q.push(Voice.db);
+    if (tr.a > 1.4) { Voice.leak = Math.max(Voice.leak, Voice.db); if (tr.beeps.length && tr.a > 1.45 + (4 - tr.beeps.length) * .3) Sound.sfx(tr.beeps.shift()); }
+    if (tr.a > 2.9) { tr.q.sort((a, b) => a - b); Voice.floor = clamp(tr.q[Math.floor(tr.q.length * .92)] ?? -55, -75, -20); if (Voice.leak < Voice.floor + 5) Voice.leak = -90; tr.ready = true; Voice.active = Voice.fresh = false; Voice.evAt = Voice.last; say('「拔！」', '現在喊一聲試試看，什麼字都可以'); }
+    return;
+  }
+  // 過關條件放很寬：有偵測到出聲，或音量條明顯比安靜時高，都算聽到
+  if (!tr.heard && (ev || Voice.db > Math.max(Voice.floor + 10, Voice.leak + 2))) { tr.heard = true; tr.wait = 0; Voice.speak ??= Voice.db; say('聽到了！', '麥克風沒問題，馬上下田'); goBtn('下田去！'); Sound.sfx('ok'); return; }
+  if (tr.heard) { if ((tr.wait += dt) > 1.8) { tr = null; begin(); } return; }
+  if ((tr.wait += dt) > 4) { tr.wait = 0; Voice.leak = -90; say('再喊一聲看看', '我把靈敏度調高了，靠近手機下方喊喊看。也可以直接開始，按畫面一樣能玩'); }
 }
 
 // ── 按鈕 ──
@@ -106,7 +124,7 @@ $('name').value = save.name; $('name').oninput = e => { save.name = e.target.val
 const begin = () => { Sound.init(); Sound.sfx('go'); cleared() ? show('map') : intro(0); };
 $('start').onsubmit = async e => { e.preventDefault(); document.activeElement.blur(); if (!(await openMic())) return; train(); };
 $('tap-only').onclick = $('v-skip').onclick = () => { want = false; Voice.stop(); begin(); };
-$('v-redo').onclick = () => train(); $('v-go').onclick = begin;
+$('v-redo').onclick = async () => { Voice.stop(); if (await openMic()) train(); }; $('v-go').onclick = () => { tr = null; if ($('v-go').dataset.tap) { want = false; Voice.stop(); } begin(); };
 $('map-voice').onclick = async () => { if (await openMic()) train('map'); };
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (!g) return; Sound.init(); Sound.sfx('click'); if (g.dataset.go === 'book') bookFrom = screen; if (g.dataset.go === 'title') $('name').value = save.name; show(g.dataset.go); });
 $('book-back').onclick = () => show(bookFrom); $('map-next').onclick = () => { Sound.init(); onward(); }; $('intro-go').onclick = play; $('res-next').onclick = onward; $('res-again').onclick = play; $('retry').onclick = play; $('quit').onclick = () => show('map'); $('pause').onclick = pause;
@@ -126,10 +144,12 @@ addEventListener('keyup', e => { delete G.keys[e.key]; if (live() && lvl.key && 
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); Voice.stop(); if (screen === 'voice') show('title'); if (Sound.ctx) Sound.ctx.suspend().catch(() => {}); } else if (Sound.ctx) Sound.ctx.resume().catch(() => {}); }); addEventListener('blur', () => { if (mode === 'play') pause(); });
 
 // ── 主迴圈 ──
-function resize() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2); view = Math.min(h / 800, w / 368); G.W = w / view; G.H = h / view; stage.width = Math.round(w * d); stage.height = Math.round(h * d); G.px = view * d; }
+// 手機瀏覽器有時會用電腦版寬度（約 980px）縮小顯示，而且右邊會被切掉一點。
+// 看到「很寬又非常瘦長」的畫面就把按鈕和文字放大，並讓出右側
+function resize() { const full = innerWidth, h = innerHeight, squeezed = full > 600 && h / full > 1.6, w = squeezed ? Math.floor(full * .935) : full, k = ui = squeezed ? w / 390 : 1, d = Math.min(devicePixelRatio || 1, 2); view = Math.min(h / 800, w / 368); G.W = w / view; G.H = h / view; const rs = document.documentElement; rs.style.setProperty('--k', k); rs.style.setProperty('--vw', w / k / 100 + 'px'); rs.style.setProperty('--vh', h / k / 100 + 'px'); rs.style.setProperty('--cut', (full - w) / k + 'px'); rs.classList.toggle('roomy', w / k >= 860); rs.classList.toggle('low', h <= 520 && w > h); stage.style.width = w + 'px'; stage.width = Math.round(w * d); stage.height = Math.round(h * d); G.px = view * d; }
 addEventListener('resize', resize); resize();
 function hud(c) {
-  const W = G.W, right = W - 122 / view - 6; rr(c, 10, 12, Math.max(150, right - 12), 52, 26); fs(c, 'rgba(20,58,44,.9)'); txt(c, LEVELS[idx].name, 30, 38, W < 480 ? 18 : 23, '#fff', INK, 0, 'left'); txt(c, `${Math.round(clamp(lvl.pts(), 0, 100))} 分`, right - 14, 38, 24, C.sun, INK, 0, 'right');
+  const W = G.W, right = W - 122 * ui / view - 6; rr(c, 10, 12, Math.max(150, right - 12), 52, 26); fs(c, 'rgba(20,58,44,.9)'); txt(c, LEVELS[idx].name, 30, 38, W < 480 ? 18 : 23, '#fff', INK, 0, 'left'); txt(c, `${Math.round(clamp(lvl.pts(), 0, 100))} 分`, right - 14, 38, 24, C.sun, INK, 0, 'right');
   const bw = W - (Voice.on ? 98 : 20); rr(c, 10, 72, bw, 15, 8); fs(c, 'rgba(255,255,255,.8)', 3.5); const p = clamp(lvl.prog()); if (p > .01) { rr(c, 12, 74, (bw - 4) * p, 11, 6); fs(c, p > .8 ? C.coral : C.leaf); } 
   if (Voice.on) { const x = W - 43, y = 80, n = performance.now() / 1000; rr(c, x - 33, y - 14, 66, 28, 14); fs(c, Voice.db > Voice.thr ? C.coral : 'rgba(20,58,44,.85)', 3.5); if (n - Voice.heardAt < .3) txt(c, '有！', x, y + 1, 18); else for (let i = 0; i < 5; i++) { const h = 4 + clamp((Voice.db - Voice.floor) / 30) * 18 * [.5, .8, 1, .8, .5][i]; rr(c, x - 21 + i * 9, y - h / 2, 6, h, 3); fs(c, '#fff'); } }
   if (G.combo > 2) { txt(c, G.combo, W - 44, 232, 44, C.sun, INK, 9); txt(c, '連擊', W - 44, 264, 17, '#fff', INK, 5); }
