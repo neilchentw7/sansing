@@ -32,16 +32,16 @@ const hint = (c, s, y) => { txt(c, s, G.W / 2, y, 19, '#fff', INK, 6); };
 
 // ── 節奏關（第一關、第八關共用） ──
 function rhythm(o) {
-  const beat = 60 / 128.3, lead = beatAt(4), notes = []; // 譜面對準歌曲實際的每一拍
+  const beat = 60 / o.bpm, lead = 4 * beat, notes = [];
   o.chart.join('').split('').forEach((ch, i, a) => {
-    const at = beatAt(4 + i / 2);
+    const at = lead + i * beat / 2;
     if (ch === 'A' || ch === 'B') notes.push({ k: ch, at });
-    if (ch === 'R') { let j = i + 1; while (a[j] === '-') j++; notes.push({ k: 'R', at, end: beatAt(4 + (j - .5) / 2), hits: 0, need: Math.max(4, Math.round((j - i) * .9)) }); }
+    if (ch === 'R') { let j = i + 1; while (a[j] === '-') j++; notes.push({ k: 'R', at, end: lead + (j - .5) * beat / 2, hits: 0, need: Math.max(4, Math.round((j - i) * .9)) }); }
   });
   // 用喊的時候放寬間隔，嘴巴才跟得上
   if (Voice.on) { let p = -9; for (let i = 0; i < notes.length; i++) { const n = notes[i]; if (n.k !== 'R' && n.at - p < .5) notes.splice(i--, 1); else p = n.at; } }
-  const end = beatAt(4 + o.chart.length * 4) + .6, hitX = () => clamp(G.W * .2, 78, 260), LY = 372, speed = () => Math.max(290, (G.W - hitX()) / 2.3);
-  let got = 0, now = 0, humT = 0; const tint = n => n.k === 'A' ? o.colA : o.colB; const press = { A: 0, B: 0 }, music = Song;
+  const end = lead + o.chart.length * 4 * beat + .6, hitX = () => clamp(G.W * .2, 78, 260), LY = 372, speed = () => Math.max(290, (G.W - hitX()) / 2.3);
+  let got = 0, now = 0, humT = 0; const tint = n => n.k === 'A' ? o.colA : o.colB; const press = { A: 0, B: 0 }, music = Music(o.bpm, o.tune, o.root);
   const hit = (k, lag = 0, voice = false) => {
     if (k !== 'A' && k !== 'B') return; const at = now - lag, win = Voice.on ? .34 : .17; press[k] = 1; if (!Voice.on) k === 'A' ? Sound.don(0, .85) : Sound.ka(0, .8);
     const roll = notes.find(n => n.k === 'R' && at > n.at - .1 && at < n.end + .05);
@@ -81,7 +81,7 @@ function rhythm(o) {
 
 // 拔蔥關的出聲版：每喊準一次「拔！」就整株拔起來，丟進籃子
 const pullTrack = () => rhythm({
-  word: '拔', act: 1, sky: 'morning', nA: '拔', nB: '拔', colA: C.coral, colB: C.leaf, chart: ['A...B...', 'A...B...', 'A.B.A...', 'A.B.A...', 'A...B...', 'A.B.A.B.', 'A...B...', 'A.B.A...', 'A.B.A.B.', 'A.B.A...'],
+  word: '拔', act: 1, bpm: 116, tune: 3, root: 392, sky: 'morning', nA: '拔', nB: '拔', colA: C.coral, colB: C.leaf, chart: ['A...B...', 'A...B...', 'A.B.A...', 'A.B.A...', 'A...B...', 'A.B.A.B.', 'A...B...', 'A.B.A...', 'A.B.A.B.', 'A.B.A...'],
   stage(c, t, p, b, notes) {
     const { W, H } = G, cx = W / 2, SY = 640, kept = notes.filter(n => n.hit), last = kept[kept.length - 1], a = last ? t - last.hitAt : 9;
     c.fillStyle = '#7cc84a'; c.fillRect(0, 430, W, SY - 430); for (let x = cx % 74 - 74; x < W + 40; x += 74) if (Math.abs(x - cx) > 50) onion(c, x, SY + 30, 150, { lw: 4, sway: Math.sin(t * 2 + x) * .05, white: .25, w: 13, roots: 0 });
@@ -102,7 +102,7 @@ const LEVELS = [
   say: ["「翻」飄到圓圈時，喊「翻！」", "不用咬字清楚，時機對、有出聲就算", "遇到長長的「畦」，拉長音喊「翻——」不要停"],
   fact: '種蔥前先把堆肥、基肥撒上田，用耕耘機拌進土裡，再作出高畦。蔥怕泡水，低窪的田畦要做得更高。同一塊地連種三次就該換地，也有農友和水稻、萬壽菊輪作來養地。',
   make: () => rhythm({
-    word: '翻', act: 0, sky: 'morning', nA: '翻', nB: '肥', rollName: '畦', rollDone: '高畦完成！', padA: '翻土', padB: '撒肥', colA: '#f2643c', darkA: '#a63418', colB: '#36b84f', darkB: '#14733a',
+    word: '翻', act: 0, bpm: 138, tune: 0, root: 392, sky: 'morning', nA: '翻', nB: '肥', rollName: '畦', rollDone: '高畦完成！', padA: '翻土', padB: '撒肥', colA: '#f2643c', darkA: '#a63418', colB: '#36b84f', darkB: '#14733a',
     chart: ['A...A...', 'A...B...', 'A.A.B...', 'A.A.B.B.', 'A.B.A.B.', 'R-----..', 'A.A.B.A.', 'AA..B...', 'A.B.BB..', 'A.A.B.B.', 'R-----..', 'A.AAB...', 'B.B.A.A.', 'AA.BA.B.', 'R-------'],
     scene(c, t, p, b) {
       const W = G.W; c.fillStyle = '#a7683c'; c.fillRect(0, 430, W, G.H); const n = Math.ceil(W / 64);
@@ -122,7 +122,7 @@ const LEVELS = [
     const lay = i => { if (cell[i] >= 2) return; cell[i]++; const b = box(); if (cell[i] === 2) FX.burst(b.x + (i % N + .5) * b.w / N, b.y + ((i / N | 0) + .5) * b.h / N, [C.straw, C.sun], 3, 130); if (Math.random() < .35) Sound.sfx('swish'); if (cell.every(v => v === 2) && !done) { done = 1; FX.judge('good', G.W / 2, 440, '鋪得真漂亮！'); } };
     const brush = (x, y) => { const b = box(), cx = Math.floor((x - b.x) / b.w * N), cy = Math.floor((y - b.y) / b.h * N); if (cx < 0 || cy < 0 || cx >= N || cy >= N) { cur = -1; return; } const i = cy * N + cx; if (i !== cur) { cur = i; lay(i); if (cx + 1 < N && Math.abs(x - b.x - (cx + 1) * b.w / N) < 9) lay(i + 1); } };
     return {
-      len: T, music: Song, cell, box,
+      len: T, music: Music(148, 1, 440), cell, box,
       update(dt, t) {
         time = t; if (done) done += dt; const k = G.keys; if (k.ArrowLeft || k.ArrowRight || k.ArrowUp || k.ArrowDown) { const b = box(); last = last || { x: G.W / 2, y: 500 }; last.x = clamp(last.x + ((k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0)) * 620 * dt, b.x + 5, b.x + b.w - 5); last.y = clamp(last.y + ((k.ArrowDown ? 1 : 0) - (k.ArrowUp ? 1 : 0)) * 620 * dt, b.y + 5, b.y + b.h - 5); brush(last.x, last.y); }
         if (!warned && t > nextWind - 1.1 && nextWind < T - 2) { warned = 1; wy = Math.floor(rnd(0, N - 1)); FX.pop('起風了！', G.W / 2, 330, '#d8fbff', 38); }
@@ -168,7 +168,7 @@ const LEVELS = [
     };
     const seedling = (c, q, x, y, h, t) => { onion(c, x, y, h, { sick: !q.ok, lw: h * .02, w: h * .15, white: .44, roots: h * .05, sway: Math.sin(t * 7 + q.at * 3) * .06 }); const k = h / 210; c.save(); c.translate(x, y - h * .2); c.scale(k, k); if (!q.ok) ell(c, 0, 3, 17, 17, '#efe5bd'); eyes(c, 0, 0, 8, 3.6, q.ok ? 'happy' : 'sad', t); if (q.ok) { ell(c, -12, 7, 3.5, 2.4, C.pink); ell(c, 12, 7, 3.5, 2.4, C.pink); } c.beginPath(); if (q.ok) c.arc(0, 5, 5, .1, Math.PI - .1); else c.arc(0, 13, 4.5, Math.PI * 1.1, Math.PI * 1.9); fs(c, null, 2.6); c.restore(); };
     return {
-      len: T, music: Song, items, info: () => ({ now: near(time)[0] }),
+      len: T, music: Music(150, 2, 392), items, info: () => ({ now: near(time)[0] }),
       update(dt, t) { time = t; press = Math.max(0, press - dt * 6); for (const q of items) if (q.ok && !q.hit && !q.lost && t - q.at > WIN + .3) { q.lost = 1; G.combo = 0; } },
       draw(c, t) {
         const { W, H } = G, cx = W / 2, Y = 570, cur = near(t)[0], tone = !cur ? '#fff' : cur.ok ? C.leafL : '#9fb4d8'; backdrop(c, W, H, 'day', 330);
@@ -196,7 +196,7 @@ const LEVELS = [
     const target = () => list[Math.min(i, MAX - 1)].cold ? 20 : 15, SY = 390, PX = 13.2;
     const release = () => { if (!hold || stage) return; hold = false; const e = Math.abs(d - target()); fail = e > (Voice.on ? 4 : 2.6); const q = fail ? 'bad' : e <= (Voice.on ? 2.2 : 1.1) ? 'good' : 'ok'; res.push(q === 'good' ? 10 : q === 'ok' ? 6 : 1.5); FX.judge(q, G.W / 2, 300, fail ? (d < target() ? '太淺了' : '太深了') : q === 'good' ? '剛剛好！' : '還不錯'); if (!fail) Sound.sfx(q === 'good' ? 'good' : 'ok'); stage = 1; a = 0; };
     return {
-      len: T, music: Song, info: () => ({ d, target: target(), stage, hold }),
+      len: T, music: Music(140, 3, 349), info: () => ({ d, target: target(), stage, hold }),
       update(dt, t) { time = t; if (Voice.on && !stage && i < MAX) { past.push([time, d]); if (past.length > 30) past.shift(); d += dir * 13 * dt; if (d > 25) dir = -1; if (d <= 0) { d = 0; dir = 1; } } else if (hold && !stage) { d += (13 + i * 1.5 + d * .35) * dt; if (d >= 26) { d = 26; release(); } } if (stage) { a += dt; if (a > .75) { stage = 0; i++; d = 0; dir = 1; past = []; vis = 1; } } vis = Math.max(0, vis - dt * 4); },
       draw(c, t) {
         const { W, H } = G, cx = W / 2, cold = list[Math.min(i, MAX - 1)].cold, tg = target(); backdrop(c, W, H, cold ? 'rain' : 'day', 330);
@@ -232,7 +232,7 @@ const LEVELS = [
     const centre = t => .5 + clamp(t / 4) * (.21 * Math.sin(t * .85 + ph) + .09 * Math.sin(t * 1.9)), half = t => lerp(.21, .15, t / T) * (Voice.on ? 1.25 : 1), wx = t => t % 14 < 7 ? 'sun' : 'rain';
     const bags = [6, 13, 20, 27].map(at => ({ at, got: 0 })), px = () => clamp(G.W * .27, 95, 330), sp = 150, Y = q => lerp(BOT, TOP, q);
     return {
-      len: T, music: Song, info: () => ({ m, v, c: centre(time) }),
+      len: T, music: Music(142, 1, 392), info: () => ({ m, v, c: centre(time) }),
       update(dt, t) {
         time = t; const w = wx(t) === 'rain' ? .55 : -.3; v += ((hold || vh ? 2.6 : -2.3) + w) * dt; v *= Math.exp(-1.7 * dt); m += v * dt; if (m < 0) { m = 0; v = Math.max(0, v); } if (m > 1) { m = 1; v = Math.min(0, v); }
         const ok = Math.abs(m - centre(t)) < half(t); if (ok) { inT += dt; streak += dt; if (streak > 2.5) { streak = 0; FX.judge('good', px(), Y(m) - 60, '好濕潤！'); Sound.sfx('ok'); } } else streak = 0;
@@ -267,7 +267,7 @@ const LEVELS = [
     // 用喊的時候：黃圈鎖定一個目標，直到牠離開才換下一個
     let lock = -1, since = 0; const aim = () => lock, retarget = () => { if (lock >= 0 && cells[lock].k && !cells[lock].bye) return; lock = -1; let m = -1; cells.forEach((q, i) => { if (q.k && !q.bye && q.a / q.life > m) { m = q.a / q.life; lock = i; } }); since = time; };
     return {
-      aim, len: T, music: Song, cells, box,
+      aim, len: T, music: Music(164, 2, 440), cells, box,
       update(dt, t) {
         time = t; next -= dt; const free = cells.filter(q => !q.k);
         if (next < 0 && t < T - 1.4 && free.length > 2) { const q = free[Math.floor(rnd(free.length))]; q.k = Math.random() < .24 ? (Math.random() < .5 ? 'bug' : 'frog') : FOE[Math.floor(rnd(3))]; q.a = 0; q.bye = 0; q.life = lerp(1.6, 1.02, t / T) * (Voice.on ? FOE.includes(q.k) ? 1.7 : .8 : 1); if (FOE.includes(q.k)) foe++; next = lerp(.8, .46, t / T); }
@@ -299,7 +299,7 @@ const LEVELS = [
     const pull = (lag = 0) => { const e = Math.abs(pos(lag) - .5); q = e < zone() * .55 ? 'good' : e < zone() * 1.35 ? 'ok' : 'bad'; const p = q === 'good' ? 10 : q === 'ok' ? 7 : 1; sum += p; crate.push(q); stage = 2; a = 0; if (q === 'bad') Sound.sfx('snap'); else { Sound.sfx('good'); Sound.don(0, .8); } FX.judge(q, G.W / 2, 300, { good: '完美蔥白！', ok: '拔起來了', bad: '啪！斷掉了' }[q]); };
     const act = s => { if (n >= MAX) return; if (stage === 0) rock(s); else if (stage === 1) pull(); };
     return {
-      len: T, music: Song, info: () => ({ stage, pos: pos(), side }),
+      len: T, music: Music(156, 3, 392), info: () => ({ stage, pos: pos(), side }),
       update(dt, t) { time = t; tilt *= Math.exp(-7 * dt); if (stage === 1) g += dt; if (stage === 2 && (a += dt) > .62) { stage = 0; loose = 0; side = 0; n++; } },
       draw(c, t) {
         const { W, H } = G, cx = W / 2, SY = 500; backdrop(c, W, H, 'morning', 330); c.fillStyle = '#8a4f2a'; c.fillRect(0, SY, W, H);
@@ -325,7 +325,7 @@ const LEVELS = [
   say: ["「洗」飄到圓圈時，喊「洗！」", "喊準了就沖水搓一搓，泥巴越來越少", "遇到長長的「束」，拉長音喊「洗——」不要停"],
   fact: '採收期蔥農清晨四點就開工，坐在水池邊一根一根沖泥、剝掉老葉與蔥膜，一天可能洗超過十小時。三星蔥長又嫩，機器洗效果不好，全靠雙手。洗好後冰水預冷，保持翠綠鮮嫩。',
   make: () => rhythm({
-    word: '洗', act: 3, splash: 1, sky: 'festival', nA: '沖', nB: '剝', rollName: '束', rollDone: '綁好一把！', padA: '沖水', padB: '剝膜', colA: '#1fa8e8', darkA: '#0d5e96', colB: '#ff9a1f', darkB: '#b05308',
+    word: '洗', act: 3, splash: 1, bpm: 154, tune: 1, root: 440, sky: 'festival', nA: '沖', nB: '剝', rollName: '束', rollDone: '綁好一把！', padA: '沖水', padB: '剝膜', colA: '#1fa8e8', darkA: '#0d5e96', colB: '#ff9a1f', darkB: '#b05308',
     chart: ['A...A...', 'B...B...', 'A.A.B.A.', 'A.B.A.B.', 'AA..B.B.', 'R-----..', 'A.B.AA..', 'B.A.BB..', 'A.AAB.B.', 'AABBA...', 'R-----..', 'A.BBA.A.', 'B.AAB.B.', 'AA.BB.A.', 'A.A.B.B.', 'AABBA.B.', 'R-------'],
     scene(c, t, p, b) {
       const W = G.W; for (let i = 0; i < W / 76; i++) { const x = 38 + i * 76, y = 116 + Math.sin(i * 1.3) * 7; if (i) line(c, [[x - 76, y - 24], [x, y - 24]], INK, 3); ell(c, x, y, 17, 21, i % 2 ? C.coral : C.sun, 4); txt(c, '三星蔥'[i % 3], x, y + 1, 17, i % 2 ? '#fff' : INK); }
@@ -345,7 +345,7 @@ const LEVELS = [
     const lens = Math.random() < .5 ? [2, 3, 4, 6] : [3, 2, 4, 6], NEED = 15, segs = []; let at = 2; for (const L of lens) { segs.push({ a: at, b: at + L, L, got: 0, off: 0, cut: false }); at += L + 2; }
     const T = at - 1; let time = 0, sum = 0, run = 0, best = 0, bad = 0, wrong = 0, touch = false, mic = false, spin = 0, ang = 0, hat = 9; const drops = [], steady = () => segs.reduce((n, q) => n + (q.done && !q.cut ? q.L : 0), 0);
     return {
-      blow: true, len: T, music: Song, segs, info: () => ({ sum, best, bad }),
+      blow: true, len: T, music: Music(126, 0, 349), segs, info: () => ({ sum, best, bad }),
       hum(on) { mic = on; },
       update(dt, t) {
         time = t; const on = touch || mic, q = segs.find(q => t >= q.a && t < q.b), near = segs.some(q => t > q.a - .35 && t < q.b + .4); spin += ((on ? 1 : 0) - spin) * clamp(dt * 6); ang += (1.2 + spin * 30) * dt; hat += dt;
@@ -390,7 +390,7 @@ const LEVELS = [
     const pull = s => { if (last || slide > .25 || k >= N) return; v = Math.min(MAX, v + lerp(4, 7.5, s)); still = 0; jolt = 1; Sound.tone('triangle', 200 + v * 5, 160 + v * 4.4, Sound.ctx ? Sound.ctx.currentTime : 0, .07, .42); if (!ding && v >= aim - 6) { ding = true; Sound.sfx('good'); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} } };
     const tie = () => { const d = Math.abs(v - aim), p = clamp(1 - Math.max(0, d - 2) / 16) * 100 / N; score += p; boxes.push(p); last = { a: 0, p, over: v > aim }; const good = d <= 6; if (d > 10) G.combo = 0; doAct(1); Sound.sfx(good ? 'good' : 'bad'); FX.judge(d <= 2.5 ? 'good' : good ? 'ok' : 'bad', G.W / 2, 300, d <= 2.5 ? '剛剛好！' : v > aim ? good ? '有點緊' : '太緊，壓到蔥了' : good ? '有點鬆' : '太鬆，散開了'); };
     return {
-      len: T, music: Song, info: () => ({ v, aim, k, ready: !last && slide <= .25 && k < N }), shake: pull, down() { pull(rnd(.1, .6)); }, key(q, dn) { if (dn && (q === ' ' || q === 'Enter')) pull(rnd(.1, .6)); },
+      len: T, music: Music(150, 2, 392), info: () => ({ v, aim, k, ready: !last && slide <= .25 && k < N }), shake: pull, down() { pull(rnd(.1, .6)); }, key(q, dn) { if (dn && (q === ' ' || q === 'Enter')) pull(rnd(.1, .6)); },
       update(dt, t) {
         time = t; show += (v - show) * clamp(dt * 18); jolt = Math.max(0, jolt - dt * 7); slide = Math.max(0, slide - dt * 3.2);
         if (last) { if ((last.a += dt) > .75) { last = null; k++; v = show = 0; aim = rnd(70, 90); slide = 1; ding = false; still = 0; } } else if (k < N && (v >= MAX || (v > 20 && (still += dt) > .8))) tie(); // 拉到底就直接算太緊

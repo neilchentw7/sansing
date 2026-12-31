@@ -23,14 +23,14 @@ const Sound = {
   setMuted(m) { this.muted = m; this.level(); },
   // 開麥克風時兩者一起轉小，避免喇叭聲被當成玩家的聲音，比例仍是音效比較大聲
   get hush() { return typeof Voice !== 'undefined' && Voice.on; },
-  get song() { return this.vol.music * (this.hush ? .35 : 1); },
+  get song() { return this.vol.music * (this.hush ? .6 : 1); },
   level() { if (!this.master) return; this.master.gain.value = this.muted ? 0 : 1; this.fx.gain.value = this.vol.sfx * (this.hush ? .5 : 1); this.bgm.gain.cancelScheduledValues(0); this.bgm.gain.value = this.song; },
   // 音效響起的瞬間把音樂壓低，讓反應聲更突出
   duck(d = .16) { if (!this.ok) return; const g = this.bgm.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(this.song * .45, t, .008); g.setTargetAtTime(this.song, t + d, .06); },
   // 遊戲此刻輸出的音量（dB），給麥克風判斷用
   out() { if (!this.ok) return -120; this.tap.getFloatTimeDomainData(this.td); let s = 0; for (const x of this.td) s += x * x; return 10 * Math.log10(s / 1024 + 1e-12); },
   get ok() { return this.ctx && this.ctx.state === 'running'; },
-  tone(type, f0, f1, when, dur, vol) {
+  tone(type, f0, f1, when, dur, vol, to = this.fx) {
     if (!this.ok) return;
     const c = this.ctx, t = Math.max(when || 0, c.currentTime), o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t);
@@ -38,14 +38,14 @@ const Sound = {
     g.gain.setValueAtTime(.0001, t);
     g.gain.linearRampToValueAtTime(vol, t + .006);
     g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    o.connect(g); g.connect(this.fx); o.start(t); o.stop(t + dur + .02);
+    o.connect(g); g.connect(to); o.start(t); o.stop(t + dur + .02);
   },
-  hiss(when, dur, vol, freq, type = 'bandpass') {
+  hiss(when, dur, vol, freq, type = 'bandpass', to = this.fx) {
     if (!this.ok) return;
     const c = this.ctx, t = Math.max(when || 0, c.currentTime), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noise; f.type = type; f.frequency.value = freq; f.Q.value = 1.2;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(this.fx); s.start(t); s.stop(t + dur);
+    s.connect(f); f.connect(g); g.connect(to); s.start(t); s.stop(t + dur);
   },
   don(w, v = .8) { this.duck(); this.tone('sine', 170, 62, w, .28, v); this.hiss(w, .04, v * .35, 500); },
   ka(w, v = .5) { this.duck(); this.tone('square', 900, 620, w, .05, v * .7); this.hiss(w, .05, v * 1.7, 2600); },
@@ -74,11 +74,9 @@ const Sound = {
   },
 };
 
-// 背景音樂：跟著遊戲時間播放，暫停時停下，落差太大就重新對齊
-const BEATS = [0.168,0.644,1.120,1.595,2.070,2.545,3.020,3.495,3.970,4.446,4.920,5.395,5.869,6.343,6.818,7.292,7.766,8.239,8.712,9.185,9.656,10.128,10.601,11.072,11.544,12.014,12.484,12.954,13.423,13.892,14.362,14.831,15.301,15.770,16.238,16.706,17.174,17.642,18.108,18.574,19.041,19.508,19.975,20.442,20.910,21.377,21.845,22.312,22.780,23.247,23.715,24.185,24.653,25.122,25.590,26.057,26.524,26.992,27.459,27.926,28.393,28.859,29.326,29.794,30.263,30.730,31.198,31.667,32.135,32.603,33.070,33.537,34.005,34.472,34.940,35.405,35.871,36.338,36.805,37.270,37.736,38.203,38.670,39.137,39.603,40.070,40.537,41.004,41.472,41.938,42.405,42.870,43.335,43.801,44.267,44.732,45.198,45.664,46.130,46.595,47.062,47.527,47.992,48.457,48.923,49.388,49.853,50.319,50.783,51.249,51.713,52.178,52.642,53.106,53.571,54.036,54.501,54.966,55.429,55.893,56.358,56.821,57.285,57.750,58.215,58.680,59.144,59.609]; // 歌曲每一拍的秒數（第 0 拍是小節開頭）
-const beatAt = i => { const n = BEATS.length - 1, k = Math.min(n - 1, Math.floor(i)); return BEATS[k] + (BEATS[k + 1] - BEATS[k]) * (i - k); };
+// 主題曲：只在選單和地圖播放，進關卡就淡出
 const Song = {
-  raw: null, buf: null, src: null, gain: null, t0: 0, fed: false, A: BEATS[0], B: BEATS[124], // 循環範圍剛好 31 小節
+  raw: null, buf: null, src: null, gain: null, t0: 0, fed: false, A: 0.168, B: 58.215, // 循環範圍剛好 31 小節
   load(b64) { this.raw = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer; this.decode(); },
   decode() { if (!this.raw || !Sound.ctx || this.buf) return; const r = this.raw; this.raw = null; Sound.ctx.decodeAudioData(r).then(b => { this.buf = b; }, () => {}); },
   stop() { if (!this.src) return; const t = Sound.ctx.currentTime; this.gain.gain.setTargetAtTime(0, t, .05); try { this.src.stop(t + .3); } catch (e) {} this.src = null; },
@@ -90,3 +88,26 @@ const Song = {
   },
   tick() { if (!this.fed) this.stop(); this.fed = false; }, // 這一格沒有人要音樂就淡出
 };
+
+// 關卡裡的背景音樂：很淡的五聲音階小調，只幫忙打拍子，不搶操作音效
+const TUNES = [
+  '0.2.3.2.4.3.2...3.4.5.4.3.2.0...', '4.4.5.4.3...2.3.4.3.2.0.1.2.....', '0.0.3.4.5...4.3.2.3.4.2.0.......', '5.4.3.4.5.6.5...4.3.2.3.2.1.0...',
+];
+const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
+function Music(bpm, tune = 0, root = 392) {
+  let next = 0; const len = 30 / bpm, mel = TUNES[tune % 4], mel2 = TUNES[(tune + 1) % 4], to = () => Sound.bgm;
+  return {
+    bpm,
+    run(t) {
+      if (!Sound.ok) { next = Math.max(next, Math.ceil(t / len)); return; }
+      const lat = Math.min(.12, Sound.ctx.outputLatency || 0);
+      while (next * len < t + .22) {
+        const i = next++, at = i * len; if (at < t - .03) continue;
+        const w = Sound.ctx.currentTime + Math.max(0, at - t - lat), ch = ((i >> 5) % 2 ? mel2 : mel)[i % 32];
+        if (ch !== '.') Sound.tone('triangle', root * 2 ** (PENTA[+ch] / 12), root * 2 ** (PENTA[+ch] / 12), w, .3, .08, to());
+        if (i % 2 === 0) { const f = root / 2 * 2 ** ([0, 0, 7, 5][(i >> 3) % 4] / 12); Sound.tone('sine', f, f, w, .16, i % 8 ? .07 : .11, to()); } // 每拍一聲輕輕的低音
+        else Sound.hiss(w, .03, .045, 7000, 'bandpass', to());
+      }
+    },
+  };
+}
