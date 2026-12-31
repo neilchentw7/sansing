@@ -16,13 +16,10 @@
 | `js/wallpaper.js` | 農夫卡與桌布 |
 | `js/main.js` | 畫面流程、輸入、存檔 |
 
-## 開啟排行榜（GitHub Pages 版）
+## 排行榜資料庫
 
-GitHub Pages 只能放網頁，不能存資料，所以排行榜另外用 Firebase Realtime Database。
+GitHub Pages 只能放網頁，不能存資料，所以排行榜用 Firebase Realtime Database（專案 `sansing-game`，免費方案）。網址寫在 `js/board.js` 的 `URL`，它不是密碼，可以公開。
 
-1. 到 https://console.firebase.google.com 建立專案，不需要開 Google Analytics。
-2. 左側選「Realtime Database」，按「建立資料庫」，以鎖定模式開始。
-3. 在「規則」分頁貼上 `database.rules.json` 的內容並發布。
-4. 把資料庫網址填進 `js/board.js` 的 `URL`。這個網址不是密碼，可以公開。
-
-成績由玩家的瀏覽器送出，規則只能擋掉格式不對或超過 1000 分的資料，擋不住刻意作假。要刪除紀錄，請在 Firebase 主控台操作。
+- 存取規則是 `database.rules.json`。修改後要到 Firebase 主控台的「規則」分頁貼上並發布。
+- 要刪除紀錄，請在主控台的「資料」分頁操作，網頁上不能刪。
+- 成績由玩家的瀏覽器送出，規則只能擋掉格式不對或超過 1000 分的資料，擋不住刻意作假。
