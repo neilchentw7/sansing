@@ -25,7 +25,7 @@ const Board = {
       };
     }
     if (!Board.URL) return null;
-    const base = Board.URL.replace(/\/+$/, '') + '/scores', KEY = 'sansing-board'; let ids = {}; try { ids = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} const call = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw new Error('http ' + r.status); return r.json(); };
+    const base = Board.URL.replace(/\/+$/, '') + '/scores', KEY = 'sansing-board-2'; let ids = {}; try { ids = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} const call = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw new Error('http ' + r.status); return r.json(); };
     return {
       async list() { const d = await call(base + '.json?orderBy=%22total%22&limitToLast=' + Board.TOP) || {}, mine = new Set(Object.values(ids).map(v => v.id)); return Object.entries(d).map(([k, r]) => ({ ...r, me: mine.has(k) })); },
       // 自己的名次：數一數有幾個人分數比我高

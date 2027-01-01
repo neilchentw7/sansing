@@ -1,8 +1,8 @@
 // 主程式：畫面切換、輸入、主迴圈、存檔
 {
 const $ = id => document.getElementById(id), stage = $('stage'), ctx = stage.getContext('2d'), KEY = 'sansing-v1';
-const save = { name: '', best: Array(LEVELS.length).fill(null), muted: false, v: 2, music: 50, sfx: 100 }; let want = false;
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { save.name = String(s.name || '').slice(0, 10); save.muted = !!s.muted; for (const k of ['music', 'sfx']) if (Number.isFinite(s[k])) save[k] = clamp(Math.round(s[k]), 0, 100); if (Array.isArray(s.best)) save.best = save.best.map((_, i) => Number.isFinite(s.best[i]) ? clamp(Math.round(s.best[i]), 0, 100) : null); if (!(s.v >= 2)) save.best[8] = null; } } catch (e) {}
+const save = { name: '', best: Array(LEVELS.length).fill(null), muted: false, v: 3, music: 50, sfx: 100 }; let want = false;
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { save.name = String(s.name || '').slice(0, 10); save.muted = !!s.muted; for (const k of ['music', 'sfx']) if (Number.isFinite(s[k])) save[k] = clamp(Math.round(s[k]), 0, 100); if (Array.isArray(s.best)) save.best = save.best.map((_, i) => Number.isFinite(s.best[i]) ? clamp(Math.round(s.best[i]), 0, 100) : null); if (s.old) save.old = s.old; if (!(s.v >= 3)) { save.old = save.best; save.best = save.best.map(() => null); } /* 2027-01-01 難度調高、排行榜重新起跑，舊版分數只留底 */ } } catch (e) {}
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 const total = () => save.best.reduce((a, b) => a + (b || 0), 0), cleared = () => save.best.filter(b => b !== null).length, allDone = () => cleared() === LEVELS.length;
 const today = () => { const d = new Date(); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
