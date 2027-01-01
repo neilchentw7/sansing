@@ -37,6 +37,8 @@ function bubble(c, [s, sub], x, y, tx, ty, size = 23) {
 }
 // 節奏關的提示：平常喊短音，長條快到時提醒拉長音
 const cue = (w, notes, t) => { const n = notes.find(n => n.k === 'R' ? n.end > t : !n.done); return n && n.k === 'R' && n.at - t < 1.2 ? [`喊「${w}——」`, '拉長音不要停'] : [`喊「${w}！」`, '飄到圓圈時']; };
+// 給分曲線：80 分以前照舊好拿，最後 20 分要接近完美。x 是完成比例，easy 是原本就給滿分的比例，full 是現在滿分要的比例
+const climb = (x, easy, full = 1) => { const k = easy * .8; return x < k ? 80 * x / k : 80 + 20 * clamp((x - k) / (full - k)); };
 const hint = (c, s, y) => { txt(c, s, G.W / 2, y, 19, '#fff', INK, 6); };
 
 // ── 節奏關（第一關、第八關共用） ──
@@ -58,7 +60,7 @@ function rhythm(o) {
     const n = notes.find(n => !n.done && n.k !== 'R' && Math.abs(n.at - at) < win); if (!n) return;
     n.done = 1; const d = Math.abs(n.at - at);
     if (Voice.on) { doAct(o.act); press.A = 1; if (o.splash) FX.burst(G.W / 2, 500, ['#bff3ff', '#fff', '#48cdf0'], 14, 330); } else if (n.k !== k) { FX.judge('bad', hitX(), LY - 64, '按錯邊'); return; }
-    const q = d < (Voice.on ? .2 : .08) ? 'good' : 'ok'; got += q === 'good' ? 1 : Voice.on ? .8 : .6; n.hit = 1; n.hitAt = now; FX.judge(q, hitX(), LY - 64, Voice.on ? `${o.word}！` : '');
+    const q = d < (Voice.on ? .2 : .08) ? 'good' : 'ok'; got += d < (Voice.on ? .07 : .04) ? 1 : q === 'good' ? .9 : Voice.on ? .8 : .6; /* 正中拍點才給滿 */ n.hit = 1; n.hitAt = now; FX.judge(q, hitX(), LY - 64, Voice.on ? `${o.word}！` : '');
   };
   const total = notes.reduce((s, n) => s + (n.k === 'R' ? 1.5 : 1), 0);
   return {
@@ -124,13 +126,14 @@ const LEVELS = [
 },
 {
   name: '稻草蓋被被', verb: '鋪草', icon: 'straw', color: '#e6a21c', goal: '用手指把稻草鋪滿整條畦，要鋪兩層',
-  how: ['在土畦上來回滑動，把稻草鋪上去', '每一格要鋪滿兩層，變成金黃色才算完成', '起風會把稻草吹走，趕快補回來！'],
-  say: ["拉長音喊「鋪——」，稻草就會自己鋪出去", "越大聲鋪得越快，換氣時會停下來", "起風會把稻草吹走，繼續喊就會補回來"],
+  how: ['在土畦上來回滑動，把稻草鋪上去', '每一格要鋪滿兩層，變成金黃色才算完成', '起風會把稻草吹走，趕快補回來！', '鋪滿得 80 分，越快鋪滿加越多分'],
+  say: ["拉長音喊「鋪——」，稻草就會自己鋪出去", "越大聲鋪得越快，換氣時會停下來", "起風會把稻草吹走，繼續喊就會補回來", "鋪滿得 80 分，越快鋪滿加越多分"],
   fact: '畦面鋪上稻草，可以抑制雜草、減少水分流失和雨水沖刷；冬天保溫、夏天降低土溫。它是蔥田的四季棉被。',
   make() {
-    const N = 9, cell = Array.from({ length: N * N }, () => 0), jit = Array.from({ length: N * N * 5 }, () => rnd(-1, 1)), T = 24; let time = 0, last = null, cur = -1, wind = 0, nextWind = 6.5, wy = 0, warned = 0, done = 0, blow = 0; const flying = [];
+    const N = 9, cell = Array.from({ length: N * N }, () => 0), jit = Array.from({ length: N * N * 5 }, () => rnd(-1, 1)), T = 24; let time = 0, last = null, cur = -1, wind = 0, nextWind = 6.5, wy = 0, warned = 0, done = 0, blow = 0, fast = 0; const flying = [];
     const box = () => { const w = Math.min(G.W - 32, 600); return { x: (G.W - w) / 2, y: 268, w, h: 478 }; };
-    const lay = i => { if (cell[i] >= 2) return; cell[i]++; const b = box(); if (cell[i] === 2) FX.burst(b.x + (i % N + .5) * b.w / N, b.y + ((i / N | 0) + .5) * b.h / N, [C.straw, C.sun], 3, 130); if (Math.random() < .35) Sound.sfx('swish'); if (cell.every(v => v === 2) && !done) { done = 1; FX.judge('good', G.W / 2, 440, '鋪得真漂亮！'); } };
+    const cover = () => cell.reduce((a, b) => a + b, 0) / (N * N * 2);
+    const lay = i => { if (cell[i] >= 2) return; cell[i]++; const b = box(); if (cell[i] === 2) FX.burst(b.x + (i % N + .5) * b.w / N, b.y + ((i / N | 0) + .5) * b.h / N, [C.straw, C.sun], 3, 130); if (Math.random() < .35) Sound.sfx('swish'); if (cell.every(v => v === 2) && !done) { done = 1; const best = Voice.on ? 13.5 : 8; fast = Math.round(20 * clamp((T - time) / (T - best))); FX.judge('good', G.W / 2, 440, `鋪滿！快手 +${fast}`); } };
     const brush = (x, y) => { const b = box(), cx = Math.floor((x - b.x) / b.w * N), cy = Math.floor((y - b.y) / b.h * N); if (cx < 0 || cy < 0 || cx >= N || cy >= N) { cur = -1; return; } const i = cy * N + cx; if (i !== cur) { cur = i; lay(i); if (cx + 1 < N && Math.abs(x - b.x - (cx + 1) * b.w / N) < 9) lay(i + 1); } };
     return {
       len: T, music: Music(148, 1, 440), cell, box,
@@ -142,7 +145,7 @@ const LEVELS = [
       },
       draw(c, t) {
         const { W, H } = G, b = box(), cw = b.w / N, ch = b.h / N; backdrop(c, W, H, 'day', 215);
-        partner(c, W / 2 - Math.min(W * .3, 230), 250, .8, t); const pc = Math.round(this.pts()); txt(c, `鋪好 ${pc}%`, W / 2 + 62, 213, 32, C.sun, INK, 8); { const mx = W / 2 - Math.min(W * .3, 230); bubble(c, Voice.on ? ['喊「鋪！」', '拉長音鋪更快'] : ['手指來回滑！', '每格鋪兩層'], mx + 146, 138, mx + 46, 176); }
+        partner(c, W / 2 - Math.min(W * .3, 230), 250, .8, t); const pc = Math.floor(cover() * 100); txt(c, `鋪好 ${pc}%`, W / 2 + 62, 213, 32, C.sun, INK, 8); { const mx = W / 2 - Math.min(W * .3, 230); bubble(c, Voice.on ? ['喊「鋪！」', '拉長音鋪更快'] : ['手指來回滑！', '每格鋪兩層'], mx + 146, 138, mx + 46, 176); }
         rr(c, b.x - 9, b.y - 9, b.w + 18, b.h + 24, 26); fs(c, C.soilD, 6); rr(c, b.x, b.y, b.w, b.h, 18); fs(c, C.soil);
         c.save(); c.clip();
         for (let i = 0; i < N * N; i++) {
@@ -156,10 +159,10 @@ const LEVELS = [
         if (wind) for (let i = 0; i < 6; i++) line(c, [[(1 - wind) * W * 1.6 - 200 + i * 60, b.y + (wy + i / 3) * ch], [(1 - wind) * W * 1.6 - 60 + i * 60, b.y + (wy + i / 3) * ch]], 'rgba(255,255,255,.85)', 5);
         if (last) { c.save(); c.translate(last.x, last.y); rr(c, -26, -18, 52, 36, 9); fs(c, C.straw, 5); line(c, [[-10, -17], [-10, 17]], C.coral, 6); line(c, [[10, -17], [10, 17]], C.coral, 6); c.restore(); }
       },
-      hum(on, loud, dt) { if (!on || done) return; blow += dt * (10 + 5 * loud); const b = box(); while (blow > 1 && !done) { blow--; let i = -1; for (const lv of [0, 1]) if (i < 0) for (let r = 0; r < N && i < 0; r++) for (let q = 0; q < N; q++) { const j = r * N + (r % 2 ? N - 1 - q : q); if (cell[j] === lv) { i = j; break; } } if (i < 0) break; lay(i); last = { x: b.x + (i % N + .5) * b.w / N, y: b.y + ((i / N | 0) + .5) * b.h / N }; } },
+      hum(on, loud, dt) { if (!on || done) return; blow += dt * (9 + 5 * loud); const b = box(); while (blow > 1 && !done) { blow--; let i = -1; for (const lv of [0, 1]) if (i < 0) for (let r = 0; r < N && i < 0; r++) for (let q = 0; q < N; q++) { const j = r * N + (r % 2 ? N - 1 - q : q); if (cell[j] === lv) { i = j; break; } } if (i < 0) break; lay(i); last = { x: b.x + (i % N + .5) * b.w / N, y: b.y + ((i / N | 0) + .5) * b.h / N }; } },
       down(x, y) { last = { x, y }; cur = -1; brush(x, y); },
       move(x, y) { if (!last) return; const n = Math.ceil(Math.hypot(x - last.x, y - last.y) / 14) || 1, a = last; for (let i = 1; i <= n; i++) brush(lerp(a.x, x, i / n), lerp(a.y, y, i / n)); last = { x, y }; },
-      up() { cur = -1; }, prog: () => time / T, done: () => time > T || done > 1.8, pts: () => 100 * cell.reduce((a, b) => a + b, 0) / (N * N * 2),
+      up() { cur = -1; }, prog: () => time / T, done: () => time > T || done > 1.8, pts: () => 80 * (done ? 1 : cover()) + fast, // 鋪滿 80 分，越快鋪滿加越多，最多 20 分
     };
   },
 },
@@ -194,7 +197,7 @@ const LEVELS = [
         rr(c, cx - bw / 2, 678 + press * 5, bw, 96, 26); fs(c, !cur ? '#c98544' : cur.ok ? '#2fae5a' : '#7389ad', 6); txt(c, !cur ? '好苗才挑' : cur.ok ? (Voice.on ? '喊「挑！」' : '按！挑起來') : '噓～ 讓它走', cx, 727 + press * 5, 36, '#fff', INK, 9);
       },
       say: pick, down() { pick(); }, key(k) { if (k === ' ' || k === 'Enter' || /^Arrow|^[fj]$/i.test(k)) pick(); },
-      prog: () => time / T, done: () => time > T, pts: () => 100 * clamp((got + bonus) / (good * (Voice.on ? .8 : .9))),
+      prog: () => time / T, done: () => time > T, pts: () => climb((got + bonus) / good, Voice.on ? .8 : .9),
     };
   },
 },
@@ -206,7 +209,7 @@ const LEVELS = [
   make() {
     const MAX = 10, T = 42, list = Array.from({ length: MAX }, (_, i) => ({ cold: [0, 1, 0, 0, 1, 1, 0, 1, 0, 1][i] })), res = []; let time = 0, i = 0, d = 0, hold = false, dir = 1, past = [], stage = 0, a = 0, fail = 0, vis = 0;
     const target = () => list[Math.min(i, MAX - 1)].cold ? 20 : 15, SY = 390, PX = 13.2;
-    const release = () => { if (!hold || stage) return; hold = false; const e = Math.abs(d - target()); fail = e > (Voice.on ? 4 : 2.6); const q = fail ? 'bad' : e <= (Voice.on ? 2.2 : 1.1) ? 'good' : 'ok'; res.push(q === 'good' ? 10 : q === 'ok' ? 6 : 1.5); FX.judge(q, G.W / 2, 300, fail ? (d < target() ? '太淺了' : '太深了') : q === 'good' ? '剛剛好！' : '還不錯'); if (!fail) Sound.sfx(q === 'good' ? 'good' : 'ok'); stage = 1; a = 0; };
+    const release = () => { if (!hold || stage) return; hold = false; const e = Math.abs(d - target()); fail = e > (Voice.on ? 4 : 2.6); const q = fail ? 'bad' : e <= (Voice.on ? 2.2 : 1.1) ? 'good' : 'ok'; res.push(q === 'good' ? e <= (Voice.on ? 1.2 : .6) ? 10 : 9 : q === 'ok' ? 6 : 1.5); FX.judge(q, G.W / 2, 300, fail ? (d < target() ? '太淺了' : '太深了') : q === 'good' ? '剛剛好！' : '還不錯'); if (!fail) Sound.sfx(q === 'good' ? 'good' : 'ok'); stage = 1; a = 0; };
     return {
       len: T, music: Music(140, 3, 349), info: () => ({ d, target: target(), stage, hold }),
       update(dt, t) { time = t; if (Voice.on && !stage && i < MAX) { past.push([time, d]); if (past.length > 30) past.shift(); d += dir * 13 * dt; if (d > 25) dir = -1; if (d <= 0) { d = 0; dir = 1; } } else if (hold && !stage) { d += (13 + i * 1.5 + d * .35) * dt; if (d >= 26) { d = 26; release(); } } if (stage) { a += dt; if (a > .75) { stage = 0; i++; d = 0; dir = 1; past = []; vis = 1; } } vis = Math.max(0, vis - dt * 4); },
@@ -240,14 +243,14 @@ const LEVELS = [
   say: ["拉長音喊「澆——」：開水門，水滴寶往上", "安靜：打開排水溝，水滴寶往下", "留在綠色濕潤帶，沿路收 4 包追肥"],
   fact: '蔥田要保持濕潤，但根部最怕泡水，豪雨時一定要顧排水，不然容易發育不良甚至腐爛。定植後約每 20 天追肥一次，總共約 4 次。18 到 24 度是蔥最舒服的溫度。',
   make() {
-    const T = 31, ph = rnd(TAU); let time = 0, m = .5, v = 0, hold = false, inT = 0, take = 0, streak = 0, vh = false, ask = true; const TOP = 268, BOT = 585;
+    const T = 31, ph = rnd(TAU); let time = 0, m = .5, v = 0, hold = false, inT = 0, midT = 0, take = 0, streak = 0, vh = false, ask = true; const TOP = 268, BOT = 585;
     const centre = t => .5 + clamp(t / 4) * (.21 * Math.sin(t * .85 + ph) + .09 * Math.sin(t * 1.9)), half = t => lerp(.21, .15, t / T) * (Voice.on ? 1.25 : 1), wx = t => t % 14 < 7 ? 'sun' : 'rain';
     const bags = [6, 13, 20, 27].map(at => ({ at, got: 0 })), px = () => clamp(G.W * .27, 95, 330), sp = 150, Y = q => lerp(BOT, TOP, q);
     return {
       len: T, music: Music(142, 1, 392), info: () => ({ m, v, c: centre(time) }),
       update(dt, t) {
         time = t; const w = wx(t) === 'rain' ? .55 : -.3; v += ((hold || vh ? 2.6 : -2.3) + w) * dt; v *= Math.exp(-1.7 * dt); m += v * dt; if (m < 0) { m = 0; v = Math.max(0, v); } if (m > 1) { m = 1; v = Math.min(0, v); }
-        const ok = Math.abs(m - centre(t)) < half(t); if (ok) { inT += dt; streak += dt; if (streak > 2.5) { streak = 0; FX.judge('good', px(), Y(m) - 60, '好濕潤！'); Sound.sfx('ok'); } } else streak = 0;
+        const ok = Math.abs(m - centre(t)) < half(t); if (Math.abs(m - centre(t)) < half(t) * .35) midT += dt; if (ok) { inT += dt; streak += dt; if (streak > 2.5) { streak = 0; FX.judge('good', px(), Y(m) - 60, '好濕潤！'); Sound.sfx('ok'); } } else streak = 0;
         for (const b of bags) if (!b.got && Math.abs(t - b.at) < .22 && Math.abs(m - centre(b.at)) < .15) { b.got = 1; take++; Sound.sfx('good'); FX.judge('good', px(), Y(m) - 60, `追肥 ${take}`); }
       },
       draw(c, t) {
@@ -266,7 +269,7 @@ const LEVELS = [
         rr(c, W / 2 - 168, 106, 156, 54, 24); fs(c, rain ? '#3b8fd0' : '#ff8a2a', 5); txt(c, rain ? '下雨，變濕' : '出太陽，變乾', W / 2 - 90, 134, 21, '#fff', INK, 6); txt(c, `第 ${Math.floor(clamp(t / T) * 80)} 天`, W / 2 + 48, 134, 27, '#fff', INK, 8); for (let i = 0; i < 4; i++) { c.globalAlpha = i < take ? 1 : .35; bag(c, W / 2 + 118 + i * 17, 134, .55); } c.globalAlpha = 1;
       },
       hum(on) { vh = on; },
-      down() { hold = true; }, up() { hold = false; }, key(k, dn) { if (k === ' ' || k === 'ArrowUp') hold = dn; }, prog: () => time / T, done: () => time > T, pts: () => clamp(80 * inT / (T * .94), 0, 80) + take * 5,
+      down() { hold = true; }, up() { hold = false; }, key(k, dn) { if (k === ' ' || k === 'ArrowUp') hold = dn; }, prog: () => time / T, done: () => time > T, pts: () => Math.min(68, 68 * inT / (T * .94)) + Math.min(12, 12 * midT / (T * .9)) + take * 5, // 待在綠帶 68、貼近正中央 12、追肥 20
     };
   },
 },
@@ -285,7 +288,7 @@ const LEVELS = [
       aim, len: T, music: Music(164, 2, 440), cells, box,
       update(dt, t) {
         time = t; next -= dt; const free = cells.filter(q => !q.k);
-        if (next < 0 && t < T - 1.4 && free.length > 2) { const q = free[Math.floor(rnd(free.length))]; q.k = Math.random() < .24 ? (Math.random() < .5 ? 'bug' : 'frog') : FOE[Math.floor(rnd(3))]; q.a = 0; q.bye = 0; q.life = lerp(1.6, 1.02, t / T) * (Voice.on ? FOE.includes(q.k) ? 1.7 : .8 : 1); if (FOE.includes(q.k)) foe++; next = lerp(.8, .46, t / T); }
+        if (next < 0 && t < T - 1.4 && free.length > 2) { const q = free[Math.floor(rnd(free.length))]; q.k = Math.random() < .24 ? (Math.random() < .5 ? 'bug' : 'frog') : FOE[Math.floor(rnd(3))]; q.a = 0; q.bye = 0; q.life = lerp(1.6, 1.02, t / T) * (Voice.on ? FOE.includes(q.k) ? lerp(1.7, 1.15, t / T) : .8 : 1); if (FOE.includes(q.k)) foe++; next = lerp(.8, .46, t / T); }
         for (const q of cells) { q.hurt = Math.max(0, q.hurt - dt * .4); if (!q.k) continue; q.a += dt; if (q.bye) { q.bye += dt; if (q.bye > .16) q.k = null; } else if (q.a > q.life) { if (FOE.includes(q.k)) { q.hurt = 1; G.combo = 0; } q.k = null; } }
         if (Voice.on) retarget();
       },
@@ -296,8 +299,8 @@ const LEVELS = [
             if (e.k) { const s = Math.min(1, e.a / .12) * (e.bye ? 1 - e.bye / .16 : 1) * 1.12 * Math.min(1.15, b.cw / 118), f = { worm: caterpillar, moth, weed, bug: ladybug, frog }[e.k], yy = hy - 24 + (e.k === 'moth' ? -16 + Math.sin(t * 6) * 6 : 0); if (s > .02) { if (Voice.on && aim() === i) { const z = 60 + Math.sin(t * 12) * 4; ell(c, x, yy, z, z, null, 9, INK); ell(c, x, yy, z, z, null, 5, C.sun); const bad = FOE.includes(e.k); rr(c, x - 30, yy - 92, 60, 32, 14); fs(c, bad ? C.coral : '#28a9e0', 4); txt(c, bad ? '抓！' : '噓～', x, yy - 75, 20); } ell(c, x, yy, 45 * s, 42 * s, FOE.includes(e.k) ? 'rgba(255,240,150,.85)' : 'rgba(200,255,240,.9)', 3.5 * s, '#fff'); f(c, x, yy, s, t); } }
           } }
       },
-      say(lag) { const i = aim(); if (i < 0 || (!FOE.includes(cells[i].k) && time - since < .4 + lag)) return; doAct(1); hit(i); },
-      down(x, y) { const b = box(), q = Math.floor((x - b.x) / b.cw), r = Math.floor((y - b.y) / b.ch); if (q >= 0 && q < 3 && r >= 0 && r < 3) hit(r * 3 + q); }, key(k) { const i = 'qweasdzxc'.indexOf(k.toLowerCase()); if (i >= 0 && k.length === 1) hit(i); }, prog: () => time / T, done: () => time > T, pts: () => foe ? 100 * clamp(got / (Voice.on ? Math.max(foe * .55, 16) : Math.max(foe, 30) * .95)) : 0,
+      say(lag) { const i = aim(); if (i < 0 || time - since < (FOE.includes(cells[i].k) ? .22 : .4) + lag) return; doAct(1); hit(i); },
+      down(x, y) { const b = box(), q = Math.floor((x - b.x) / b.cw), r = Math.floor((y - b.y) / b.ch); if (q >= 0 && q < 3 && r >= 0 && r < 3) hit(r * 3 + q); }, key(k) { const i = 'qweasdzxc'.indexOf(k.toLowerCase()); if (i >= 0 && k.length === 1) hit(i); }, prog: () => time / T, done: () => time > T, pts: () => foe ? Voice.on ? climb(got / Math.max(foe, 29), .55, .97) : climb(got / Math.max(foe, 30), .95) : 0,
     };
   },
 },
@@ -355,12 +358,12 @@ const LEVELS = [
 },
 {
   name: '電扇吹乾乾', verb: '吹乾', icon: 'fan', color: '#3f8ef0', goal: '藍色長條來了就一直吹，空檔要停下來',
-  how: ['藍色長條碰到風扇線時，按住畫面不放', '長條走完就放開，不然會把斗笠吹飛', '一共四條、15 秒，最後一條最長，中途別斷'],
-  say: ['藍色長條碰到風扇線時，對著手機持續吹氣「呼——」', '長條走完就停下來換氣，不然會把斗笠吹飛', '一共四條、15 秒，最後一條最長，中途別斷氣。頭暈就先休息'],
+  how: ['藍色長條碰到風扇線時，按住畫面不放', '長條走完就放開，不然會把斗笠吹飛', '一共四條、15 秒，最後一條最長，中途別斷', '起步和收尾越準，分數越高'],
+  say: ['藍色長條碰到風扇線時，對著手機持續吹氣「呼——」', '長條走完就停下來換氣，不然會把斗笠吹飛', '一共四條、15 秒，最後一條最長，中途別斷氣。頭暈就先休息', '起吹和收氣越準，分數越高'],
   fact: '洗好的蔥濕濕地出貨很容易壞、賣相也差，所以要先把水氣弄乾。農友會用晾蔥架和風乾機降低含水量，遊戲裡就用電風扇來代替。蔥乾爽了再低溫保存，到市場還是翠綠鮮嫩。',
   make() {
-    const lens = Math.random() < .5 ? [2, 3, 4, 6] : [3, 2, 4, 6], NEED = 15, segs = []; let at = 2; for (const L of lens) { segs.push({ a: at, b: at + L, L, got: 0, off: 0, cut: false }); at += L + 2; }
-    const T = at - 1; let time = 0, sum = 0, run = 0, best = 0, bad = 0, wrong = 0, touch = false, mic = false, spin = 0, ang = 0, hat = 9; const drops = [], steady = () => segs.reduce((n, q) => n + (q.done && !q.cut ? q.L : 0), 0);
+    const lens = Math.random() < .5 ? [2, 3, 4, 6] : [3, 2, 4, 6], NEED = 15, segs = []; let at = 2; for (const L of lens) { segs.push({ a: at, b: at + L, L, got: 0, off: 0, cut: false, on: null, off2: null }); at += L + 2; }
+    const T = at - 1; let time = 0, sum = 0, run = 0, best = 0, bad = 0, wrong = 0, touch = false, mic = false, spin = 0, ang = 0, hat = 9, was = false; const near1 = e => e === null ? 0 : clamp((.7 - e) / .55), sharp = () => segs.reduce((n, q) => n + near1(q.on) + near1(q.off2), 0) / 8, drops = [], steady = () => segs.reduce((n, q) => n + (q.done && !q.cut ? q.L : 0), 0);
     return {
       blow: true, len: T, music: Music(126, 0, 349), segs, info: () => ({ sum, best, bad }),
       hum(on) { mic = on; },
@@ -370,6 +373,8 @@ const LEVELS = [
         if (q) { if (on) { q.got += dt; q.off = 0; sum += dt; G.mood = 'happy'; G.moodT = .2; if (Math.random() < dt * 24 && !G.calm) drops.push({ x: rnd(.36, .95), y: rnd(470, 640), a: 0 }); } else if (t - q.a > .5 && t < q.b - .3 && (q.off += dt) > .3) q.cut = true; }
         // 空檔還在吹：扣分，斗笠飛走
         if (on && !near) { bad += dt; if ((wrong += dt) > .12 && hat > 1.5) { hat = 0; Sound.sfx('bad'); FX.judge('bad', G.W * .6, 440, '先停！'); } } else wrong = 0;
+        // 起吹和收氣有多準：差 0.15 秒內滿分，差 0.7 秒以上沒分
+        if (on !== was) { was = on; const s = segs.find(s => t > s.a - .7 && t < s.b + .7); if (s && on && s.on === null) s.on = Math.abs(t - s.a); if (s && !on && Math.abs(t - s.b) < .7) s.off2 = Math.abs(t - s.b); }
         for (const s of segs) if (!s.done && t >= s.b) { s.done = true; const k = s.got / s.L; if (k < .6) s.cut = true; Sound.sfx(s.cut ? 'ok' : 'good'); FX.judge(s.cut ? k > .5 ? 'ok' : 'bad' : 'good', G.W * .6, 440, s.cut ? k > .5 ? '中途斷氣了' : '還濕濕的' : s === segs[3] ? '一口氣吹乾！' : '吹得穩！'); }
         for (const d of drops) d.a += dt; while (drops.length && drops[0].a > .8) drops.shift();
       },
@@ -392,8 +397,8 @@ const LEVELS = [
         const bx = cx + Math.min(60, w * .15); partner(c, bx, 776, .72, t); bubble(c, q ? [Voice.on ? '吹氣「呼——」' : '按住不放！', '藍條走完才停'] : nxt ? ['停！先換氣', '等下一條藍條'] : ['辛苦了！'], bx - 158, 742, bx - 52, 736); const u = hat < 1.4 ? hat : 0; c.save(); c.translate(bx + u * 200, 672 - Math.sin(Math.min(1, u) * Math.PI) * 90 - u * 40); c.rotate(u * 7); c.beginPath(); c.moveTo(-46, 8); c.quadraticCurveTo(-8, -40, 0, -40); c.quadraticCurveTo(8, -40, 46, 8); c.closePath(); fs(c, C.straw, 5); c.restore();
       },
       down() { touch = true; }, up() { touch = false; }, key(k, dn) { if (k === ' ') touch = dn; }, prog: () => time / T, done: () => time > T,
-      // 吹到的秒數 75 分、每條一口氣吹完 25 分；空檔亂吹每秒扣 9 分
-      pts: () => clamp(75 * Math.min(1, sum / NEED / .985) + 25 * steady() / NEED - bad * 9, 0, 100),
+      // 吹到的秒數 65 分、每條一口氣吹完 20 分、起吹和收氣準時 15 分；空檔亂吹每秒扣 9 分
+      pts: () => clamp(65 * Math.min(1, sum / NEED / .985) + 20 * steady() / NEED + 15 * sharp() - bad * 9, 0, 100),
     };
   },
 },
