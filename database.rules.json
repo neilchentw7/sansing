@@ -2,6 +2,12 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "stats": {
+      ".read": true,
+      "$k": {
+        ".write": "($k === 'players' || $k === 'plays') && newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"
+      }
+    },
     "scores": {
       ".read": true,
       ".indexOn": ["total"],

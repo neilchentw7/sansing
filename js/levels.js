@@ -28,6 +28,15 @@ function partner(c, x, y, s, t, o = {}) {
   mascot(c, 0, 0, s, { t, mood: G.mood, ...o }); c.restore();
   if (w === 2 && a < .7) { c.globalAlpha = clamp(1.4 - a * 2); for (let i = 0; i < 3; i++) ell(c, x + f * s * (34 + a * 90 + i * 15), y - s * (72 + i * 7 * (i % 2 ? 1 : -1)), s * (9 + a * 14), s * (8 + a * 12), '#fff', 3); c.globalAlpha = 1; }
 }
+// 蔥寶說話的文字方塊：[大字, 小字]，尖角指向 (tx, ty)
+function bubble(c, [s, sub], x, y, tx, ty, size = 23) {
+  c.font = `900 ${size}px ${FONT}`; let w = c.measureText(s).width; if (sub) { c.font = `900 15px ${FONT}`; w = Math.max(w, c.measureText(sub).width); }
+  w += 28; const h = size + (sub ? 36 : 22); x = clamp(x, w / 2 + 8, G.W - w / 2 - 8); const side = Math.abs(tx - x) > w / 2, d = Math.sign(tx - x), q = clamp(tx, x - w / 2 + 24, x + w / 2 - 24), e = ty > y ? y + h / 2 : y - h / 2, a = side ? [[x + d * (w / 2 - 3), y - 9], [x + d * (w / 2 - 3), y + 9]] : [[q - 10, e - Math.sign(ty - y) * 3], [q + 10, e - Math.sign(ty - y) * 3]];
+  const tail = () => { c.beginPath(); c.moveTo(...a[0]); c.lineTo(tx, ty); c.lineTo(...a[1]); }; tail(); fs(c, '#fffef2', 5); rr(c, x - w / 2, y - h / 2, w, h, 18); fs(c, '#fffef2', 5); tail(); c.fillStyle = '#fffef2'; c.fill();
+  txt(c, s, x, y + (sub ? -9 : 1), size, C.coral); if (sub) txt(c, sub, x, y + 15, 15, INK);
+}
+// 節奏關的提示：平常喊短音，長條快到時提醒拉長音
+const cue = (w, notes, t) => { const n = notes.find(n => n.k === 'R' ? n.end > t : !n.done); return n && n.k === 'R' && n.at - t < 1.2 ? [`喊「${w}——」`, '拉長音不要停'] : [`喊「${w}！」`, '飄到圓圈時']; };
 const hint = (c, s, y) => { txt(c, s, G.W / 2, y, 19, '#fff', INK, 6); };
 
 // ── 節奏關（第一關、第八關共用） ──
@@ -85,6 +94,7 @@ const pullTrack = () => rhythm({
   stage(c, t, p, b, notes) {
     const { W, H } = G, cx = W / 2, SY = 640, kept = notes.filter(n => n.hit), last = kept[kept.length - 1], a = last ? t - last.hitAt : 9;
     c.fillStyle = '#7cc84a'; c.fillRect(0, 430, W, SY - 430); for (let x = cx % 74 - 74; x < W + 40; x += 74) if (Math.abs(x - cx) > 50) onion(c, x, SY + 30, 150, { lw: 4, sway: Math.sin(t * 2 + x) * .05, white: .25, w: 13, roots: 0 });
+    partner(c, 70, 306, .95, t, { coat: '#7d5be0' }); bubble(c, cue('拔', notes, t), 215, 190, 122, 232);
     const d = Math.min(118, W * .31); partner(c, cx - d, SY + 10, .95, t); partner(c, cx + d, SY + 10, .95, t + .2, { coat: '#2a9fd8', flip: -1 });
     c.fillStyle = C.soil; c.fillRect(0, SY, W, H - SY); c.fillStyle = C.straw; c.fillRect(0, SY - 4, W, 18); for (let k = 0; k * 14 < W + 20; k++) line(c, [[k * 14 - 12, SY + 12 - (k % 3) * 6], [k * 14 + 14, SY - 3 + (k % 4) * 4]], k % 2 ? '#ffe68a' : C.strawD, 4);
     rr(c, cx - 28, SY + 2, 56, 104, 24); fs(c, '#3f1f10', 5); const grow = clamp((a - .22) / .2);
@@ -104,10 +114,11 @@ const LEVELS = [
   make: () => rhythm({
     word: '翻', act: 0, bpm: 138, tune: 0, root: 392, sky: 'morning', nA: '翻', nB: '肥', rollName: '畦', rollDone: '高畦完成！', padA: '翻土', padB: '撒肥', colA: '#f2643c', darkA: '#a63418', colB: '#36b84f', darkB: '#14733a',
     chart: ['A...A...', 'A...B...', 'A.A.B...', 'A.A.B.B.', 'A.B.A.B.', 'R-----..', 'A.A.B.A.', 'AA..B...', 'A.B.BB..', 'A.A.B.B.', 'R-----..', 'A.AAB...', 'B.B.A.A.', 'AA.BA.B.', 'R-------'],
-    scene(c, t, p, b) {
+    scene(c, t, p, b, notes) {
       const W = G.W; c.fillStyle = '#a7683c'; c.fillRect(0, 430, W, G.H); const n = Math.ceil(W / 64);
       for (let i = 0; i < n; i++) { const ready = i / n < p, x = i * 64; c.beginPath(); c.moveTo(x, 545); if (ready) { c.quadraticCurveTo(x + 6, 472, x + 20, 470); c.lineTo(x + 44, 470); c.quadraticCurveTo(x + 58, 472, x + 64, 545); } else c.quadraticCurveTo(x + 32, 520, x + 64, 545); c.lineTo(x + 64, 566); c.lineTo(x, 566); fs(c, ready ? C.soilD : '#94592f', ready ? 4 : 0); if (ready) for (let k = 0; k < 7; k++) ell(c, x + 14 + (k * 23) % 38, 486 + k * 10, 3.5, 3, k % 2 ? C.straw : C.leafL); }
       partner(c, clamp(W * p, 60, W - 60), 306, 1.1, t, { item: 'hoe' }); if (W > 620) { partner(c, W * .3, 306, .8, t + .3, { coat: '#2a9fd8' }); partner(c, W * .7, 306, .8, t + .6, { coat: '#7d5be0' }); }
+      const mx = clamp(W * p, 60, W - 60), d = mx < W / 2 ? 1 : -1; bubble(c, Voice.on ? cue('翻', notes, t) : ['跟著節奏打鼓！', '飄到圓圈時'], mx + d * 158, 134, mx + d * 56, 178);
     },
   }),
 },
@@ -131,7 +142,7 @@ const LEVELS = [
       },
       draw(c, t) {
         const { W, H } = G, b = box(), cw = b.w / N, ch = b.h / N; backdrop(c, W, H, 'day', 215);
-        partner(c, W / 2 - Math.min(W * .3, 230), 250, .8, t); const pc = Math.round(this.pts()); txt(c, `鋪好 ${pc}%`, W / 2 + 30, 208, 38, C.sun, INK, 9);
+        partner(c, W / 2 - Math.min(W * .3, 230), 250, .8, t); const pc = Math.round(this.pts()); txt(c, `鋪好 ${pc}%`, W / 2 + 62, 213, 32, C.sun, INK, 8); { const mx = W / 2 - Math.min(W * .3, 230); bubble(c, Voice.on ? ['喊「鋪！」', '拉長音鋪更快'] : ['手指來回滑！', '每格鋪兩層'], mx + 146, 138, mx + 46, 176); }
         rr(c, b.x - 9, b.y - 9, b.w + 18, b.h + 24, 26); fs(c, C.soilD, 6); rr(c, b.x, b.y, b.w, b.h, 18); fs(c, C.soil);
         c.save(); c.clip();
         for (let i = 0; i < N * N; i++) {
@@ -174,6 +185,7 @@ const LEVELS = [
         const { W, H } = G, cx = W / 2, Y = 570, cur = near(t)[0], tone = !cur ? '#fff' : cur.ok ? C.leafL : '#9fb4d8'; backdrop(c, W, H, 'day', 330);
         txt(c, got, cx - 6, 150, 66, C.sun, INK, 11, 'right'); txt(c, '支好苗', cx + 8, 162, 28, '#fff', INK, 7, 'left');
         partner(c, cx - Math.min(134, W * .35), Y - 4, .8, t); partner(c, cx + Math.min(134, W * .35), Y - 4, .8, t + .3, { coat: '#2a9fd8', flip: -1 });
+        const sick = cur && !cur.ok; bubble(c, sick ? ['噓～別出聲', '病苗讓它走'] : [Voice.on ? '喊「挑！」' : '按一下挑苗！', '好苗進圓圈時'], cx - Math.min(134, W * .35), 262, cx - Math.min(128, W * .34), 330);
         ell(c, cx, Y - 108, 72, 132, 'rgba(255,255,255,.35)', 13, INK); ell(c, cx, Y - 108, 72, 132, null, 7, tone);
         rr(c, -20, Y - 6, W + 40, 50, 0); fs(c, '#c98544', 6); for (let x = -((t * SP) % 74); x < W + 74; x += 74) line(c, [[x, Y - 3], [x, Y + 40]], '#9a5d28', 4);
         for (const q of items) { const x = cx + (q.at - t) * SP; if (q.hit) { const u = (t - q.hit) / .45; if (u < 1) { const e = u * u, x0 = cx + (q.at - q.hit) * SP; if (q.ok) seedling(c, q, lerp(x0, cx, e), lerp(Y, 700, e) - Math.sin(u * Math.PI) * 130, lerp(210, 70, e), t); else { c.globalAlpha = 1 - u; seedling(c, q, x0, Y - u * 30, 210, t); c.globalAlpha = 1; } } } else if (x > -70 && x < W + 70) seedling(c, q, x, Y, 210, t); }
@@ -212,7 +224,7 @@ const LEVELS = [
         const dep = d * PX; if (dep > 1) { rr(c, cx - 17, SY - 8, 34, dep + 8, 15); fs(c, '#35180b', 4); }
         if (stage) { const k = clamp(a / .28); onion(c, cx, lerp(SY - 170, SY + dep - 5, k * k), 330, { sick: fail && k >= 1, lw: 4.5, white: .52, w: 24 }); }
         else { const top = SY + dep; line(c, [[cx, top - 8], [cx, top - 260]], INK, 30); line(c, [[cx, top - 8], [cx, top - 260]], '#e49a48', 18); line(c, [[cx - 50, top - 260], [cx + 50, top - 260]], INK, 32); line(c, [[cx - 50, top - 260], [cx + 50, top - 260]], C.coral, 19); c.beginPath(); c.moveTo(cx - 14, top - 44); c.lineTo(cx + 14, top - 44); c.lineTo(cx, top); c.closePath(); fs(c, '#c9dde3', 5); }
-        partner(c, cx + Math.min(W * .36, 210), SY - 12, .8, t, { flip: -1 });
+        partner(c, cx + Math.min(W * .36, 210), SY - 12, .8, t, { flip: -1 }); bubble(c, Voice.on ? ['喊「插！」', '碰到黃線時'] : ['按住往下挖！', '到綠色就放開'], cx + Math.min(W * .36, 210), 200, cx + Math.min(W * .36, 210), 244);
         rr(c, cx - 170, 106, 176, 60, 24); fs(c, cold ? '#3b8fd0' : '#ff8a2a', 5); txt(c, cold ? '秋冬 20 公分' : '夏天 15 公分', cx - 82, 137, 23, '#fff', INK, 6); txt(c, `${Math.min(i + 1, MAX)} / ${MAX} 株`, cx + 90, 137, 28, '#fff', INK, 8);
         if (!hold && !stage) { txt(c, Voice.on ? '碰到黃線時喊「插！」' : i ? '按住挖洞' : '按住畫面挖洞，到綠色放開', cx, H - 34, 23, '#fff', INK, 7); }
       },
@@ -228,7 +240,7 @@ const LEVELS = [
   say: ["拉長音喊「澆——」：開水門，水滴寶往上", "安靜：打開排水溝，水滴寶往下", "留在綠色濕潤帶，沿路收 4 包追肥"],
   fact: '蔥田要保持濕潤，但根部最怕泡水，豪雨時一定要顧排水，不然容易發育不良甚至腐爛。定植後約每 20 天追肥一次，總共約 4 次。18 到 24 度是蔥最舒服的溫度。',
   make() {
-    const T = 31, ph = rnd(TAU); let time = 0, m = .5, v = 0, hold = false, inT = 0, take = 0, streak = 0, vh = false; const TOP = 268, BOT = 585;
+    const T = 31, ph = rnd(TAU); let time = 0, m = .5, v = 0, hold = false, inT = 0, take = 0, streak = 0, vh = false, ask = true; const TOP = 268, BOT = 585;
     const centre = t => .5 + clamp(t / 4) * (.21 * Math.sin(t * .85 + ph) + .09 * Math.sin(t * 1.9)), half = t => lerp(.21, .15, t / T) * (Voice.on ? 1.25 : 1), wx = t => t % 14 < 7 ? 'sun' : 'rain';
     const bags = [6, 13, 20, 27].map(at => ({ at, got: 0 })), px = () => clamp(G.W * .27, 95, 330), sp = 150, Y = q => lerp(BOT, TOP, q);
     return {
@@ -247,6 +259,9 @@ const LEVELS = [
         const ok = Math.abs(m - centre(t)) < half(t); drop(c, X, Y(m), 28, ok ? 'happy' : 'sad', t);
         checker(c, 0, TOP - 52, W, 12, C.sun, C.leafD, 12); checker(c, 0, BOT + 28, W, 12, C.sun, C.leafD, 12);
         c.fillStyle = C.soilD; c.fillRect(0, 740, W, H); const h = lerp(46, 126, t / T); for (let x = 24; x < W; x += 46) onion(c, x, 752, h, { lw: 4, sick: !ok, roots: 0, sway: Math.sin(t * 3 + x) * .07, white: .3, w: 11 });
+        // 太低就喊，太高就安靜，留一點緩衝免得提示一直跳
+        if (m < centre(t) - .05) ask = true; else if (m > centre(t) + .05) ask = false;
+        partner(c, 58, 792, .8, t, { coat: '#2a9fd8' }); bubble(c, Voice.on ? ask ? ['喊「澆——」', '水滴寶往上'] : ['噓～先安靜', '水滴寶往下'] : ask ? ['按住！', '水滴寶往上'] : ['放開！', '水滴寶往下'], 190, 672, 102, 694);
         if (rain) { for (let i = 0; i < W / 14; i++) { const x = (i * 53 + t * 80) % (W + 40), y = 100 + (i * 97 + t * 900) % 640; line(c, [[x, y], [x - 5, y + 22]], 'rgba(255,255,255,.65)', 3); } }
         rr(c, W / 2 - 168, 106, 156, 54, 24); fs(c, rain ? '#3b8fd0' : '#ff8a2a', 5); txt(c, rain ? '下雨，變濕' : '出太陽，變乾', W / 2 - 90, 134, 21, '#fff', INK, 6); txt(c, `第 ${Math.floor(clamp(t / T) * 80)} 天`, W / 2 + 48, 134, 27, '#fff', INK, 8); for (let i = 0; i < 4; i++) { c.globalAlpha = i < take ? 1 : .35; bag(c, W / 2 + 118 + i * 17, 134, .55); } c.globalAlpha = 1;
       },
@@ -275,7 +290,7 @@ const LEVELS = [
         if (Voice.on) retarget();
       },
       draw(c, t) {
-        const { W, H } = G, b = box(); backdrop(c, W, H, 'sunset', 330); partner(c, W / 2 - Math.min(120, W * .3), 236, .72, t, { coat: '#2a9fd8' }); txt(c, `趕走 ${Math.floor(got)} 隻`, W / 2 + 46, 180, 34, C.sun, INK, 9);
+        const { W, H } = G, b = box(); backdrop(c, W, H, 'sunset', 330); partner(c, W / 2 - Math.min(120, W * .3), 236, .72, t, { coat: '#2a9fd8' }); txt(c, `趕走 ${Math.floor(got)} 隻`, W / 2 + 62, 204, 30, C.sun, INK, 8); { const q = Voice.on && lock >= 0 && cells[lock], pal = q && q.k && !FOE.includes(q.k), mx = W / 2 - Math.min(120, W * .3); bubble(c, pal ? ['噓～別出聲', '牠是好朋友'] : Voice.on ? ['喊「抓！」', '黃圈框住害蟲時'] : ['點害蟲和雜草！', '別點瓢蟲青蛙'], mx + 146, 138, mx + 44, 172); }
         for (let r = 0; r < 3; r++) { const y = b.y + r * b.ch; rr(c, b.x - 5, y + 92, b.cw * 3 + 10, 74, 28); fs(c, C.soilD, 6); rr(c, b.x + 3, y + 96, b.cw * 3 - 6, 22, 11); fs(c, C.straw);
           for (let q = 0; q < 3; q++) { const i = r * 3 + q, e = cells[i], x = b.x + (q + .5) * b.cw, hy = y + 112; for (const k of [-1, 0, 1]) onion(c, x + k * 30, hy + 4, 118 - Math.abs(k) * 12, { roots: 0, lw: 4, sick: e.hurt > 0, sway: Math.sin(t * 3 + i + k) * .05 + k * .05, white: .25, w: 11 });
             if (e.k) { const s = Math.min(1, e.a / .12) * (e.bye ? 1 - e.bye / .16 : 1) * 1.12 * Math.min(1.15, b.cw / 118), f = { worm: caterpillar, moth, weed, bug: ladybug, frog }[e.k], yy = hy - 24 + (e.k === 'moth' ? -16 + Math.sin(t * 6) * 6 : 0); if (s > .02) { if (Voice.on && aim() === i) { const z = 60 + Math.sin(t * 12) * 4; ell(c, x, yy, z, z, null, 9, INK); ell(c, x, yy, z, z, null, 5, C.sun); const bad = FOE.includes(e.k); rr(c, x - 30, yy - 92, 60, 32, 14); fs(c, bad ? C.coral : '#28a9e0', 4); txt(c, bad ? '抓！' : '噓～', x, yy - 75, 20); } ell(c, x, yy, 45 * s, 42 * s, FOE.includes(e.k) ? 'rgba(255,240,150,.85)' : 'rgba(200,255,240,.9)', 3.5 * s, '#fff'); f(c, x, yy, s, t); } }
@@ -310,6 +325,7 @@ const LEVELS = [
           rr(c, cx - 28 - loose * 2, SY + 2, 56 + loose * 4, 136, 26); fs(c, '#3f1f10', 5);
           c.save(); c.translate(cx, y); c.rotate(tilt); if (stage === 2 && q === 'bad') { c.save(); c.beginPath(); c.rect(-200, -500, 400, 500 - 100); c.clip(); onion(c, 0, 0, hgt, { lw: 6, white: .42, w: 40 }); c.restore(); line(c, [[-20, -100], [-9, -110], [0, -96], [10, -110], [20, -99]], INK, 6); } else onion(c, 0, 0, hgt, { lw: 6, white: .42, w: 40, roots: 24, dirt: .7, sway: -tilt * .6 }); c.restore();
           if (!up) { c.fillStyle = C.soil; c.beginPath(); c.ellipse(cx, SY + 24, 44 + loose * 3, 13, 0, 0, TAU); fs(c, '#a9683c', 5); } }
+        { const mx = cx - Math.min(128, W * .33); bubble(c, stage === 1 ? ['點一下拔起來！', '指針到綠色時'] : ['左右輪流點！', '把土搖鬆'], mx, 250, mx, 322); }
         const by = 668; if (stage === 1) { const w = Math.min(W - 48, 420), x = cx - w / 2, z = zone(); rr(c, x, by, w, 54, 27); fs(c, C.coral, 6); c.save(); c.clip(); c.fillStyle = C.leafL; c.fillRect(cx - w * z * 1.35, by, w * z * 2.7, 54); c.fillStyle = C.sun; c.fillRect(cx - w * z * .55, by, w * z * 1.1, 54); c.restore(); rr(c, x, by, w, 54, 27); fs(c, null, 6); const mx = x + 14 + pos() * (w - 28); rr(c, mx - 8, by - 13, 16, 80, 8); fs(c, '#fff', 5); txt(c, '就是現在，拔！', cx, by + 98, 27, C.sun, INK, 8); }
         else { const w = Math.min(190, W / 2 - 20), nx = side >= 0 ? -1 : 1, on = Math.sin(t * 10) > 0 && stage === 0; pad(c, cx - w - 6, by - 22, w, 112, nx < 0 ? C.leaf : '#7fae85', C.leafD, '← 搖', '', nx < 0 && on ? .8 : 0); pad(c, cx + 6, by - 22, w, 112, nx > 0 || side === 0 ? C.leaf : '#7fae85', C.leafD, '搖 →', '', nx > 0 && on ? .8 : 0); }
         for (let i = 0; i < MAX; i++) { const x = cx - 162 + i * 36; ell(c, x, 128, 15, 15, crate[i] ? { good: C.sun, ok: C.leafL, bad: '#8fa3c7' }[crate[i]] : 'rgba(255,255,255,.55)', 4); if (crate[i]) txt(c, { good: '優', ok: '可', bad: '斷' }[crate[i]], x, 129, 16, INK); }
@@ -327,9 +343,10 @@ const LEVELS = [
   make: () => rhythm({
     word: '洗', act: 3, splash: 1, bpm: 154, tune: 1, root: 440, sky: 'festival', nA: '沖', nB: '剝', rollName: '束', rollDone: '綁好一把！', padA: '沖水', padB: '剝膜', colA: '#1fa8e8', darkA: '#0d5e96', colB: '#ff9a1f', darkB: '#b05308',
     chart: ['A...A...', 'B...B...', 'A.A.B.A.', 'A.B.A.B.', 'AA..B.B.', 'R-----..', 'A.B.AA..', 'B.A.BB..', 'A.AAB.B.', 'AABBA...', 'R-----..', 'A.BBA.A.', 'B.AAB.B.', 'AA.BB.A.', 'A.A.B.B.', 'AABBA.B.', 'R-------'],
-    scene(c, t, p, b) {
+    scene(c, t, p, b, notes) {
       const W = G.W; for (let i = 0; i < W / 76; i++) { const x = 38 + i * 76, y = 116 + Math.sin(i * 1.3) * 7; if (i) line(c, [[x - 76, y - 24], [x, y - 24]], INK, 3); ell(c, x, y, 17, 21, i % 2 ? C.coral : C.sun, 4); txt(c, '三星蔥'[i % 3], x, y + 1, 17, i % 2 ? '#fff' : INK); }
-      const n = W > 620 ? 4 : 3; for (let i = 0; i < n; i++) partner(c, W * (i + .5) / n, 292, .85, t + i * .25, { coat: [C.coral, '#2a9fd8', '#7d5be0', '#ff9a1f'][i], item: i % 2 ? '' : 'onion' });
+      const n = W > 620 ? 4 : 3; for (let i = 0; i < n - 1; i++) partner(c, W * (i + .5) / n, 292, .85, t + i * .25, { coat: [C.coral, '#2a9fd8', '#7d5be0', '#ff9a1f'][i], item: i % 2 ? '' : 'onion' });
+      bubble(c, Voice.on ? cue('洗', notes, t) : ['打鼓洗蔥！', '飄到圓圈時'], Math.min(W * (n - .5) / n, W * (n - 1.5) / n + 150), 176, W * (n - 1.5) / n + 44, 206, 21);
       c.fillStyle = '#93a9b5'; c.fillRect(0, 430, W, 28); c.fillStyle = '#48cdf0'; c.fillRect(0, 446, W, 120); c.fillStyle = 'rgba(255,255,255,.6)'; for (let x = -(t * 60 % 90); x < W; x += 90) { rr(c, x, 466, 46, 7, 4); c.fill(); rr(c, x + 40, 540, 34, 6, 3); c.fill(); }
       for (let i = 0; i < W / 120 + 1; i++) { const x = ((i * 120 - t * 60) % (W + 120) + W + 120) % (W + 120) - 40, cl = clamp(p * 1.3); c.save(); c.translate(x, 508 + Math.sin(t * 4 + i) * 4); c.rotate(Math.PI / 2); onion(c, 0, 0, 122, { lw: 4, dirt: 1 - cl, sick: false, w: 21 }); c.restore(); ell(c, x + 22, 526, 8, 8, 'rgba(255,255,255,.8)'); ell(c, x + 38, 518, 5, 5, 'rgba(255,255,255,.8)'); }
       checker(c, 0, 556, W, 10, '#fff', '#1fa8e8', 10);
@@ -372,7 +389,7 @@ const LEVELS = [
         c.save(); c.translate(fx, fy); c.rotate(ang); for (let k = 0; k < 4; k++) { c.rotate(TAU / 4); ell(c, R * .45, 0, R * .4, R * .2, spin > .5 ? 'rgba(63,142,240,.55)' : '#3f8ef0', 3, INK, .35); } c.restore(); for (let k = 1; k < 3; k++) ell(c, fx, fy, R * k / 3, R * k / 3, null, 2, 'rgba(20,58,44,.45)'); ell(c, fx, fy, 11, 11, C.sun, 4);
         if (spin > .1) for (let k = 0; k < 7; k++) { const u = (t * 1.7 + k * .37) % 1, y = fy - 105 + k * 36; c.globalAlpha = spin * Math.sin(u * Math.PI) * .9; line(c, [[fx + R + u * w * .6, y], [fx + R + 46 + u * w * .6, y + Math.sin(u * 9) * 8]], '#fff', 6); } c.globalAlpha = 1;
         for (const d of drops) ell(c, x0 + d.x * w + d.a * 190, d.y + d.a * d.a * 120, 5, 6, '#7fe0ff', 2.5);
-        const bx = cx + Math.min(60, w * .15); partner(c, bx, 776, .72, t); const u = hat < 1.4 ? hat : 0; c.save(); c.translate(bx + u * 200, 672 - Math.sin(Math.min(1, u) * Math.PI) * 90 - u * 40); c.rotate(u * 7); c.beginPath(); c.moveTo(-46, 8); c.quadraticCurveTo(-8, -40, 0, -40); c.quadraticCurveTo(8, -40, 46, 8); c.closePath(); fs(c, C.straw, 5); c.restore();
+        const bx = cx + Math.min(60, w * .15); partner(c, bx, 776, .72, t); bubble(c, q ? [Voice.on ? '吹氣「呼——」' : '按住不放！', '藍條走完才停'] : nxt ? ['停！先換氣', '等下一條藍條'] : ['辛苦了！'], bx - 158, 742, bx - 52, 736); const u = hat < 1.4 ? hat : 0; c.save(); c.translate(bx + u * 200, 672 - Math.sin(Math.min(1, u) * Math.PI) * 90 - u * 40); c.rotate(u * 7); c.beginPath(); c.moveTo(-46, 8); c.quadraticCurveTo(-8, -40, 0, -40); c.quadraticCurveTo(8, -40, 46, 8); c.closePath(); fs(c, C.straw, 5); c.restore();
       },
       down() { touch = true; }, up() { touch = false; }, key(k, dn) { if (k === ' ') touch = dn; }, prog: () => time / T, done: () => time > T,
       // 吹到的秒數 75 分、每條一口氣吹完 25 分；空檔亂吹每秒扣 9 分
@@ -401,6 +418,7 @@ const LEVELS = [
         const gw = w - 48, gx = cx - gw / 2, X = q => gx + gw * clamp(q / MAX); txt(c, `第 ${Math.min(k + 1, N)} / ${N} 箱`, cx, 124, 32, '#fff', INK, 9); rr(c, gx, 156, gw, 44, 22); fs(c, '#fffef2', 6); c.save(); rr(c, gx + 3, 159, gw - 6, 38, 19); c.clip(); c.fillStyle = '#9fdcff'; c.fillRect(gx, 150, X(show) - gx, 60); c.fillStyle = '#ff9d8c'; c.fillRect(X(aim + 10), 150, gw, 60); c.fillStyle = 'rgba(139,224,78,.9)'; c.fillRect(X(aim - 6), 150, X(aim + 6) - X(aim - 6), 60); c.fillStyle = C.leafD; c.fillRect(X(aim - 2), 150, X(aim + 2) - X(aim - 2), 60); c.restore(); rr(c, gx, 156, gw, 44, 22); fs(c, null, 6);
         const ix = X(show); c.beginPath(); c.moveTo(ix, 194); c.lineTo(ix - 15, 222); c.lineTo(ix + 15, 222); c.closePath(); fs(c, C.coral, 5); txt(c, '鬆', gx + 14, 238, 20, '#fff', INK, 6); txt(c, '緊', gx + gw - 14, 238, 20, '#fff', INK, 6);
         partner(c, cx - Math.min(150, w * .39), 640, .8, t); partner(c, cx + Math.min(150, w * .39), 640, .8, t + .3, { coat: '#2a9fd8', flip: -1 });
+        { const mx = cx - Math.min(150, w * .39), go = !last && v < aim - 6; bubble(c, last ? ['打結！', '下一箱'] : go ? [Shake.ok ? '搖手機！' : '連續按！', '把繩子拉緊'] : ['停！別動', '等它打結'], mx, 306, mx, 400); }
         // 紙箱、蔥與繩子
         const out = last ? clamp((last.a - .45) / .3) : 0, bw = Math.min(210, W * .52), sq = clamp(show / MAX), over = clamp((show - aim - 4) / 20), bx = cx + (slide * slide - out * out) * W, jy = Math.sin(t * 60) * jolt * 5; c.save(); c.translate(bx, 716 + jy);
         for (let i = 0; i < 7; i++) onion(c, (i - 3) * bw * .125, -96, 230 - Math.abs(i - 3) * 10, { lw: 4, w: 17, roots: 0, white: .3, sway: (i - 3) * lerp(.075, .02, sq) + Math.sin(t * 5 + i) * .015, sick: over > .6 && i % 3 === 1 });

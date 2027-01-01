@@ -31,8 +31,10 @@ const pic = (l, s = 200) => { const cv = el('canvas', { width: s, height: s }); 
 function show(s) {
   screen = s; document.querySelectorAll('.screen').forEach(e => e.hidden = e.id !== 'screen-' + s); $('pause').hidden = s !== 'play';
   const e = $('screen-' + s); if (e) e.scrollTop = 0; if (s !== 'play' && s !== 'pause') { mode = 'menu'; lvl = null; }
-  if (s === 'title' || s === 'final') Voice.stop(); if (s === 'map') drawMap(); if (s === 'final') drawFinal(); if (s === 'board') drawBoard();
+  if (s === 'title' || s === 'final') Voice.stop(); if (s === 'map') drawMap(); if (s === 'final') drawFinal(); if (s === 'board') drawBoard(); if (s === 'title') crowd();
 }
+// 遊玩人數：資料庫沒開放或連不上就不顯示
+async function crowd() { try { const s = await Board.stats(); if (!s || !(s.players > 0)) return; $('crowd').textContent = `已有 ${s.players.toLocaleString()} 人下田，一起玩了 ${Math.max(s.plays || 0, s.players).toLocaleString()} 回`; $('crowd').hidden = false; } catch (e) {} }
 const nextStage = () => { const n = save.best.findIndex(b => b === null); return n < 0 ? 0 : n; };
 function drawMap() {
   const n = allDone() ? -1 : nextStage(); $('map-total').textContent = `${save.name || '小蔥農'}　目前 ${total()} / ${FULL} 分`;
@@ -47,7 +49,7 @@ let busy = false; const GO = 'sansing-go';
 async function play() {
   if (busy) return; busy = true;
   try { if (LEVELS[idx].shake) { Voice.stop(); Sound.init(); await Shake.ask(() => { try { localStorage.setItem(GO, Date.now()); } catch (e) {} }); try { localStorage.removeItem(GO); } catch (e) {} } else if (!(await ensureMic())) return; } finally { busy = false; }
-  Sound.init(); lvl = LEVELS[idx].make(); t = 0; count = 2; ending = 0; G.combo = G.maxCombo = 0; G.pops = []; G.bits = []; G.keys = {}; G.moodT = 0; G.act = null; pid = null; mode = 'count'; show('play'); Sound.sfx('tick');
+  Sound.init(); lvl = LEVELS[idx].make(); t = 0; count = 2; ending = 0; G.combo = G.maxCombo = 0; G.pops = []; G.bits = []; G.keys = {}; G.moodT = 0; G.act = null; pid = null; mode = 'count'; show('play'); Sound.sfx('tick'); Board.visit();
 }
 Shake.cb = s => { if (live() && lvl.shake) lvl.shake(s); };
 function pause() { if (mode !== 'play' && mode !== 'count') return; if (lvl && lvl.up) lvl.up(0, 0); pid = null; G.keys = {}; G.was = mode; mode = 'pause'; show('pause'); }
@@ -90,19 +92,23 @@ $('reset').onclick = e => { if (!e.target.dataset.sure) { e.target.dataset.sure 
 
 // ── 排行榜 ──
 let asked = 0;
-async function drawBoard(note = '') {
+async function drawBoard(note = '', sent = '') {
   const my = ++asked, say = s => { $('board-note').textContent = s; }, list = $('ranks'); say(note || '讀取中…');
   try {
     const api = await Board.open(); if (my !== asked) return; if (!api) { list.replaceChildren(); say(window.claude && window.claude.use ? '這裡連不到排行榜。請用瀏覽器開啟並登入 Claude 再試。' : '排行榜還沒接上資料庫，很快就會開張。'); return; }
-    const rows = Board.sort(await Board.limit(api.list())); if (my !== asked) return; let rank = 0, prev = -1;
-    list.replaceChildren(...rows.slice(0, 50).map((r, i) => { if (r.total !== prev) { rank = i + 1; prev = r.total; } return el('li', { className: (r.me ? 'me ' : '') + (rank < 4 ? 'top' + rank : '') }, el('b', { textContent: rank }), el('span', { textContent: r.name }), el('small', { textContent: tierOf(r.total).name }), el('strong', { textContent: r.total })); }));
-    say(note || (rows.length ? `共 ${rows.length} 位蔥農上榜` : '還沒有人上榜，快來當第一名！'));
+    const rows = Board.sort(await Board.limit(api.list())), name = sent || save.name, own = rows.filter(r => r.me).sort((a, b) => (b.name === name) - (a.name === name))[0];
+    let my1 = null; try { my1 = api.mine ? await Board.limit(api.mine(name)) : own ? { name: own.name, total: own.total, rank: rows.filter(r => r.total > own.total).length + 1 } : null; } catch (e) {} if (my !== asked) return;
+    const row = (r, rank) => el('li', { className: (r.me ? 'me ' : '') + (rank < 4 ? 'top' + rank : '') }, el('b', { textContent: rank }), el('span', { textContent: r.name }), el('small', { textContent: tierOf(r.total).name }), el('strong', { textContent: r.total })), top = rows.slice(0, Board.TOP); let rank = 0, prev = -1;
+    list.replaceChildren(...top.map((r, i) => { if (r.total !== prev) { rank = i + 1; prev = r.total; } return row(r, rank); }));
+    if (my1 && !top.some(r => r.me && r.name === my1.name)) list.append(el('li', { className: 'gap', textContent: '你的名次' }), row({ ...my1, me: true }, my1.rank));
+    if (sent) note = my1 ? `${my1.name}，你是第 ${my1.rank} 名！` : '成績送出了！';
+    say(note || (rows.length ? rows.length >= Board.TOP ? `前 ${Board.TOP} 名蔥農` : `共 ${rows.length} 位蔥農上榜` : '還沒有人上榜，快來當第一名！'));
   } catch (e) { if (my === asked) say('排行榜讀取失敗，請稍後再試一次。'); }
 }
 $('post').onclick = async () => {
   const b = $('post'), note = $('post-note'), name = (save.name || '').trim(); if (!allDone()) return; if (!name) { note.textContent = '先在下面填好姓名，再送出。'; $('name2').focus(); return; }
   b.disabled = true; note.textContent = '送出中…';
-  try { const api = await Board.open(); if (!api) { note.textContent = window.claude && window.claude.use ? '這裡連不到排行榜。請用瀏覽器開啟並登入 Claude 再試。' : '排行榜還沒接上資料庫，很快就會開張。'; return; } await Board.limit(api.add(name, total())); note.textContent = ''; bookFrom = 'final'; show('board'); drawBoard(`${name}，${total()} 分上榜了！`); }
+  try { const api = await Board.open(); if (!api) { note.textContent = window.claude && window.claude.use ? '這裡連不到排行榜。請用瀏覽器開啟並登入 Claude 再試。' : '排行榜還沒接上資料庫，很快就會開張。'; return; } await Board.limit(api.add(name, total())); note.textContent = ''; bookFrom = 'final'; show('board'); drawBoard('', name); }
   catch (e) { note.textContent = e && e.code === 'invalid_argument' ? '這個帳號只能看排行榜，不能上榜。' : '沒有送出成功，請再按一次。'; } finally { b.disabled = false; }
 };
 
