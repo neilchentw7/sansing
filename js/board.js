@@ -3,7 +3,7 @@
 // 2. 自己架的網站（GitHub Pages）：把 Firebase Realtime Database 網址填在 URL，任何人都能上榜
 const Board = {
   URL: 'https://sansing-game-default-rtdb.asia-southeast1.firebasedatabase.app',
-  api: null, TOP: 20, // 名單只列前 20 名，其他人只看得到自己的名次
+  api: null, TOP: 50, // 名單只列前 50 名，其他人只看得到自己的名次
   clean(r) { return r && typeof r.name === 'string' && r.name.trim() && Number.isInteger(r.total) && r.total >= 0 && r.total <= FULL ? { name: r.name.trim().slice(0, 10), total: r.total, at: Number(r.at) || 0, me: !!r.me } : null; },
   sort(rows) { return rows.map(Board.clean).filter(Boolean).sort((a, b) => b.total - a.total || a.at - b.at); },
   limit(p, ms = 10000) { return Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]); },
